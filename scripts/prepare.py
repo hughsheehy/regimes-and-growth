@@ -18,8 +18,13 @@ OUT = ROOT / "docs" / "data.json"
 
 FIRST, LAST = 1900, 2025  # Maddison stops in 2022 (extended with World Bank growth); V-Dem runs to 2025
 
+# Which countries: every one with a Maddison income figure for at least
+# RULE_MIN_YEARS of the years 1950-2022 and a V-Dem record (see select()).
+RULE_FROM, RULE_TO, RULE_MIN_YEARS = 1950, 2022, 70
+
+# Display names and Fraser 1950-65 names where the defaults need help.
 # ISO code -> (display name, region, name in Fraser's 1950-65 sheet)
-COUNTRIES = {
+NAMED = {
     "ESP": ("Spain", "Europe", "Spain"),
     "PRT": ("Portugal", "Europe", "Portugal"),
     "FRA": ("France", "Europe", "France"),
@@ -70,7 +75,33 @@ COUNTRIES = {
     "IRN": ("Iran", "Africa and Middle East", "Iran"),
     "ISR": ("Israel", "Africa and Middle East", "Israel"),
 }
-REGION_ORDER = ["Europe", "Americas", "Africa and Middle East", "Asia and Oceania"]
+REGION_ORDER = ["Europe", "Americas", "Middle East and North Africa", "Sub-Saharan Africa", "Asia and Oceania"]
+MADDISON_REGION = {
+    "Western Europe": "Europe", "Eastern Europe": "Europe", "Latin America": "Americas",
+    "Middle East and North Africa": "Middle East and North Africa", "Sub Saharan Africa": "Sub-Saharan Africa",
+    "East Asia": "Asia and Oceania", "South and South East Asia": "Asia and Oceania",
+}
+WESTERN_OFFSHOOTS = {"USA": "Americas", "CAN": "Americas", "AUS": "Asia and Oceania", "NZL": "Asia and Oceania"}
+COUNTRIES = {}
+
+
+def select(mad_full, vdem_names, fraser_names):
+    """Apply the coverage rule and return ISO -> (name, region, Fraser name)."""
+    m = mad_full[mad_full.year.between(RULE_FROM, RULE_TO) & mad_full.gdppc.notna()]
+    n = m.groupby("countrycode").year.count()
+    keep = sorted(set(n[n >= RULE_MIN_YEARS].index) & set(vdem_names))
+    region = dict(zip(mad_full.countrycode, mad_full.region))
+    mname = dict(zip(mad_full.countrycode, mad_full.country))
+    out = {}
+    for iso in keep:
+        reg = WESTERN_OFFSHOOTS.get(iso) or MADDISON_REGION[region[iso]]
+        if iso in NAMED:
+            out[iso] = (NAMED[iso][0], reg, NAMED[iso][2])
+            continue
+        name = vdem_names[iso]
+        fr = next((c for c in (name, mname[iso]) if c in fraser_names), None)
+        out[iso] = (name, reg, fr)
+    return out
 
 
 def r(x, nd):
@@ -78,9 +109,15 @@ def r(x, nd):
 
 
 def main():
+    global COUNTRIES
     years = list(range(FIRST, LAST + 1))
 
     mad = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
+    vn = pd.read_csv(RAW / "V-Dem-CY-Full+Others-v16.csv", usecols=["country_text_id", "country_name"], low_memory=False)
+    fraser_names = set(pd.read_excel(RAW / "EFW_2026_For_Researchers.xlsx", sheet_name="EFW Ratings 1950-1965").iloc[:, 1].dropna())
+    COUNTRIES = select(mad, dict(zip(vn.country_text_id, vn.country_name)), fraser_names)
+    dropped = [iso for iso in NAMED if iso not in COUNTRIES]
+    print(f"rule keeps {len(COUNTRIES)} countries; earlier ones that fail it: {dropped}")
     mad = mad[mad.countrycode.isin(COUNTRIES)].set_index(["countrycode", "year"]).gdppc
     mad_last = int(mad.reset_index().year.max())
 
@@ -149,7 +186,7 @@ def main():
         return (h * ed * inc) ** (1 / 3)
 
     out = []
-    ordered = sorted(COUNTRIES.items(), key=lambda kv: REGION_ORDER.index(kv[1][1]))
+    ordered = sorted(COUNTRIES.items(), key=lambda kv: (REGION_ORDER.index(kv[1][1]), kv[1][0]))
     for iso, (name, region, fraser_name) in ordered:
         def col(series, key, nd):
             return [r(series.get((key, y)), nd) for y in years]

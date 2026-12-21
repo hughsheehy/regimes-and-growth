@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Income, regime and economic model, 1900–2025</title>
-<meta name="description" content="How income per person grew in 49 countries under different political and economic models, 1900–2025, from Maddison, World Bank, V-Dem and Fraser data, with uncertainty shown.">
+<meta name="description" content="How income per person grew in 146 countries under different political and economic models, 1900–2025, from Maddison, World Bank, V-Dem and Fraser data, with uncertainty shown.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>Did the economic model or the regime matter for growth? 49 countries, 1900–2025</h1>
+    <h1>Did the economic model or the regime matter for growth? 146 countries, 1900–2025</h1>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
     <div class="outcome-bar">
       <label>What to explain
@@ -45,10 +45,11 @@
         <button type="button" data-pick="default">Initial selection</button>
         <button type="button" data-pick="all">All</button>
         <button type="button" data-pick="none">None</button>
+        <input type="search" id="country-search" placeholder="Find a country" aria-label="Find a country">
       </div>
       <div id="countries"></div>
     </fieldset>
-    <p class="note">The estimates always use all 49 countries in the chosen period; the country boxes only change what the charts draw. Click a country on a line, a dot or a row to highlight it everywhere; click again to release it.</p>
+    <p class="note">The estimates always use all 146 countries in the chosen period; the country boxes only change what the charts draw. Click a country on a line, a dot or a row to highlight it everywhere; click again to release it.</p>
   </section>
 
   <section class="card">
@@ -70,7 +71,7 @@
 
   <section class="card">
     <h2 id="bars-title">How did income grow under each model?</h2>
-    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by catch-up from poverty. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
+    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by how rich or poor its countries already were. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
     <div class="row">
       <label>Measure
         <select id="measure">
@@ -161,7 +162,7 @@
 
   <section class="card">
     <h2>Economic freedom according to the Fraser Institute, 1950–2024</h2>
-    <p class="note">Economic Freedom of the World, 0 to 10. Filled dots are the official index: one figure every five years from 1970 to 2000, then yearly. Hollow dots are Fraser's rougher separate estimates for 1950–65. Lines join published figures only; nothing in between is estimated. The dashed grey line is the median of the 49 countries. Not used to classify the models (see the notes).</p>
+    <p class="note">Economic Freedom of the World, 0 to 10. Filled dots are the official index: one figure every five years from 1970 to 2000, then yearly. Hollow dots are Fraser's rougher separate estimates for 1950–65. Lines join published figures only; nothing in between is estimated. The dashed grey line is the median of the 146 countries. Not used to classify the models (see the notes).</p>
     <div id="fraser" class="small-multiples"></div>
   </section>
 
@@ -182,6 +183,8 @@
       <li><strong>Years of schooling:</strong> average years of education of people aged 15–64, every five years, from Barro and Lee (2015) and Lee and Lee (2016) via <a href="https://ourworldindata.org/grapher/mean-years-of-schooling-long-run">Our World in Data</a>. No series for Nigeria or Ethiopia. Used only in the HDI.</li>
       <li><strong>Economic freedom:</strong> <a href="https://efotw.org/dataset/">Economic Freedom of the World 2026</a> (Gwartney, Lawson, Murphy and Mitchell, Fraser Institute), shown for comparison only.</li>
     </ul>
+    <h3>Which countries</h3>
+    <p>Every country with a Maddison income figure for at least 70 of the 73 years from 1950 to 2022 and a V-Dem record: 146 in all. Choosing by a rule rather than by hand avoids picking countries for their outcome, such as the famous autocratic success stories, or only the failures.</p>
     <h3>The models</h3>
     <p>Each country-year gets one of seven models from V-Dem alone, the same way for the whole period:</p>
     <ul>
@@ -189,11 +192,11 @@
       <li><strong>Economy:</strong> V-Dem's state ownership of the economy. Below 1.0 is state-run, 1.0 to 2.5 mixed, 2.5 and above market.</li>
       <li><strong>Colony or dependent territory:</strong> years V-Dem does not code as independent.</li>
     </ul>
-    <p>Fraser's index is not used for the models. It only starts in 1970 (five-yearly until 2000), and it measures something different: sound money, trade, regulation and the rule of law weigh as much as who owns the economy. Mixing it with V-Dem in one axis would change what "socialist" or "market" means partway through the century. No democracy in these 49 countries ever had a state-run economy by this measure, so that group is empty.</p>
+    <p>Fraser's index is not used for the models. It only starts in 1970 (five-yearly until 2000), and it measures something different: sound money, trade, regulation and the rule of law weigh as much as who owns the economy. Mixing it with V-Dem in one axis would change what "socialist" or "market" means partway through the century. No democracy in these 146 countries ever had a state-run economy by this measure, so that group is empty.</p>
     <h3>The estimates</h3>
     <ul>
       <li>Growth is the change in log income from one year to the next, only where both years have a figure.</li>
-      <li><strong>Expected growth</strong> is the prediction from one regression fitted on all 49 countries in the chosen period: growth on a separate average for each year (year fixed effects) plus the log of the country's income at the start of the year. In words: the average growth of the countries in the data that year, adjusted up for countries poorer than the typical one that year and down for richer ones. "Growth versus expected" is actual growth minus that prediction.</li>
+      <li><strong>Expected growth</strong> is the prediction from one regression fitted on all 146 countries in the chosen period: growth on a separate average for each year (year fixed effects) plus the log of the country's income at the start of the year. In words: the average growth of the countries in the data that year, adjusted up for countries poorer than the typical one that year and down for richer ones. "Growth versus expected" is actual growth minus that prediction.</li>
       <li id="hdi-note"><strong>* The human development index (HDI)</strong> is a composite, built here the way Leandro Prados de la Escosura builds his historical index (<em>Human Development and the Path to Freedom</em>, 2022) but with one part left out. It is the geometric mean of three scores, each from 0 to 1: health, life expectancy scaled between 20 and 85 years; education, mean years of schooling scaled between 0 and 15; income, the log of GDP per person scaled between $100 and $47,000 at 1990 prices (converted to Maddison's 2011 dollars). It is shown multiplied by 100, every five years, where all three parts exist. Prados de la Escosura's "augmented" version, published by Our World in Data, adds a fourth score, V-Dem's liberal democracy index: that would make democracies score higher by construction, which is circular on a page that compares regimes, so it is left out here. The index still contains income and life expectancy, so it overlaps with both of the other outcomes; a geometric mean also means a low score on one part pulls the whole index down more than an average would. This is a reconstruction, not his published series.</li>
       <li>Life expectancy and HDI gains use the same method as growth: the change between two published figures (up to five years apart, as a rate per decade), compared with the average change of the countries in the data over the same years, adjusted for the starting level (a country that already lives long or scores high has less room to rise). Each change is weighted by the years it covers.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
@@ -205,7 +208,7 @@
     <ul>
       <li>Life expectancy and inequality move with income itself; the adjusted growth measure takes starting income out, but not everything that goes with it.</li>
       <li>These are associations, not causes. Countries choose their models for reasons that also affect growth, and wars, oil, commodity cycles and pandemics are not taken out.</li>
-      <li>The 49 countries are not a random sample. They still lean towards Europe and the Americas, and include only six countries from Africa (Egypt, Ethiopia, Ghana, Kenya, Nigeria and South Africa). Early income figures for African and Asian countries are partly reconstructions with wide margins of error.</li>
+      <li>The countries are chosen by a rule, not by hand (see "Which countries" above), so successes and failures of every kind are in. The rule still leaves out countries with no long income series: most of the former Soviet Union, Czechoslovakia and Yugoslavia's successors where Maddison starts only around 1990, and North Korea and Somalia. Before 1950 the sample is much smaller and leans towards Europe and the Americas, because most countries have income figures only from 1950. Early figures for Africa and Asia are partly reconstructions with wide margins of error.</li>
       <li>Cut-offs between models are a choice. Moving them moves country-years from one group to another. The code is open so other cut-offs can be tried.</li>
       <li>Early income figures are thin for some countries: Maddison has only two years for Vietnam and fourteen for China between 1900 and 1950, and none for Singapore in the 1940s. Those years simply drop out.</li>
       <li>Russia / USSR uses Maddison's series for Russia and V-Dem's for Russia and the Soviet Union. Ireland has one Maddison figure for 1913 (as part of the United Kingdom) and then yearly figures from 1921; V-Dem covers it from 1919, as a dependent territory until 1921.</li>

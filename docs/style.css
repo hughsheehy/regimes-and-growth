@@ -34,8 +34,7 @@ button:hover { border-color: var(--muted); }
 fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 0; }
 legend { font-size: 0.88rem; color: var(--muted); }
 .buttons { display: flex; gap: 8px; margin-bottom: 8px; }
-#countries .region { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.88rem; }
-#countries .region > span { width: 100%; color: var(--muted); }
+#countries .region-list { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.88rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.82rem; margin: 6px 0; }
 .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -78,3 +77,8 @@ tbody tr { cursor: pointer; }
 .outcome-bar select { margin-left: 0.4rem; font-weight: 400; }
 .outcome-bar .note { margin: 0.4rem 0 0; }
 .outcome-bar sup a { text-decoration: none; }
+
+#countries details.region { margin: 0.25rem 0; }
+#countries details.region summary { cursor: pointer; font-size: 0.88rem; color: var(--muted); }
+#countries .region-list { padding: 0.2rem 0 0.4rem 1rem; }
+#country-search { margin-left: 0.5rem; padding: 3px 8px; font: inherit; font-size: 0.88rem; }

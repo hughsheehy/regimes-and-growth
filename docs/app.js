@@ -26,7 +26,9 @@
       noun: "growth", short: "Growth", did: "grew", period: "year", unit: "points a year", u: "pt", rawUnit: "% a year", raw: (v) => fmt1(v) + "%",
       gap: (v) => `${fmt1(Math.abs(v))} points a year ${v > 0 ? "faster" : "slower"}`,
       levelEach: "how rich each country already was", levelThe: "how rich the country already was",
-      catchUp: (b) => `Poorer countries usually grow faster as they catch up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: here, a country twice as rich as the typical one is expected to grow about ${fmt2(-b * Math.LN2)} points a year slower.`,
+      catchUp: (b) => b < 0
+        ? `Poorer countries grew faster here as they caught up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: a country twice as rich as the typical one is expected to grow about ${fmt2(-b * Math.LN2)} points a year slower.`
+        : `Poorer countries did not automatically catch up here: in the same year, richer countries grew slightly faster, so the expected figure is a little higher for a richer country. A country twice as rich as the typical one is expected to grow about ${fmt2(b * Math.LN2)} points a year faster.`,
       example: (a) => `if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + a)}%</strong>, the figure is <strong>${signed(a)}</strong>. It is not a percentage of income or of the average.`,
       what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent).",
       title: "How did income grow under each model?", faster: "faster or slower growth",
@@ -36,7 +38,9 @@
       noun: "gain in life expectancy", short: "Life expectancy gain", did: "gained", period: "period", unit: "years of life expectancy per decade", u: "yr/decade", rawUnit: "years per decade", raw: (v) => fmt1(v) + " yr",
       gap: (v) => `${fmt1(Math.abs(v))} years of life expectancy per decade ${v > 0 ? "more" : "less"}`,
       levelEach: "how long people already lived in each country", levelThe: "how long people already lived there",
-      catchUp: (b) => `Countries where lives are short usually gain faster, so the expected gain is higher where life expectancy starts below the typical country's: here, starting with 10 more years of life expectancy means an expected gain about ${fmt1(-b * 10)} years per decade smaller.`,
+      catchUp: (b) => b < 0
+        ? `Countries where lives were short gained faster here, so the expected gain is higher where life expectancy starts below the typical country's: starting with 10 more years of life expectancy means an expected gain about ${fmt1(-b * 10)} years per decade smaller.`
+        : `Countries where lives were already long gained slightly faster here: starting with 10 more years of life expectancy means an expected gain about ${fmt1(b * 10)} years per decade larger.`,
       example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
       title: "How did life expectancy change under each model?", faster: "faster or slower gains in life expectancy",
@@ -46,7 +50,9 @@
       noun: "gain in human development", short: "HDI gain", did: "gained", period: "period", unit: "HDI points per decade", u: "pt/decade", rawUnit: "HDI points per decade", raw: (v) => fmt1(v),
       gap: (v) => `${fmt1(Math.abs(v))} HDI points per decade ${v > 0 ? "more" : "less"}`,
       levelEach: "how developed each country already was", levelThe: "how developed the country already was",
-      catchUp: (b) => `Less developed countries usually gain faster, so the expected gain is higher for a country below the typical one: here, starting 10 HDI points higher means an expected gain about ${fmt1(-b * 0.1)} points per decade smaller.`,
+      catchUp: (b) => b < 0
+        ? `Less developed countries gained faster here, so the expected gain is higher for a country below the typical one: starting 10 HDI points higher means an expected gain about ${fmt1(-b * 0.1)} points per decade smaller.`
+        : `More developed countries gained slightly faster here: starting 10 HDI points higher means an expected gain about ${fmt1(b * 0.1)} points per decade larger.`,
       example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
       title: "How did human development change under each model?", faster: "faster or slower gains in human development",
@@ -91,13 +97,21 @@
   d3.select("#sy").on("change", function () { state.sy = this.value; renderScatter(); });
 
   const regions = d3.groups(data.countries, (c) => c.region);
-  const boxes = d3.select("#countries").selectAll("div").data(regions).join("div").attr("class", "region");
-  boxes.append("span").text((d) => d[0]);
-  const lab = boxes.selectAll("label").data((d) => d[1]).join("label");
+  const boxes = d3.select("#countries").selectAll("details").data(regions).join("details").attr("class", "region");
+  boxes.append("summary");
+  const lab = boxes.append("div").attr("class", "region-list").selectAll("label").data((d) => d[1]).join("label");
   lab.append("input").attr("type", "checkbox").attr("value", (c) => c.iso)
-    .on("change", function () { this.checked ? state.shown.add(this.value) : state.shown.delete(this.value); renderAll(false); });
+    .on("change", function () { this.checked ? state.shown.add(this.value) : state.shown.delete(this.value); syncBoxes(); renderAll(false); });
   lab.append("span").text((c) => " " + c.name);
-  function syncBoxes() { d3.selectAll("#countries input").property("checked", function () { return state.shown.has(this.value); }); }
+  function syncBoxes() {
+    d3.selectAll("#countries input").property("checked", function () { return state.shown.has(this.value); });
+    boxes.select("summary").text((d) => `${d[0]} · ${d[1].filter((c) => state.shown.has(c.iso)).length} of ${d[1].length} shown`);
+  }
+  d3.select("#country-search").on("input", function () {
+    const q = this.value.trim().toLowerCase();
+    lab.style("display", (c) => (!q || c.name.toLowerCase().includes(q) ? null : "none"));
+    boxes.property("open", q ? (d) => d[1].some((c) => c.name.toLowerCase().includes(q)) : false);
+  });
   d3.selectAll("[data-pick]").on("click", function () {
     const p = this.dataset.pick;
     state.shown = new Set(p === "all" ? data.countries.map((c) => c.iso) : p === "none" ? [] : DEFAULT);
@@ -185,7 +199,7 @@
       // the end of the range nearest zero; close to zero means the finding is fragile
       const edge = Math.min(Math.abs(r.adjCI[0]), Math.abs(r.adjCI[1]));
       const narrow = edge < 0.1 ? ", though only narrowly: its likely range comes close to zero" : "";
-      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries ${O().did} about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)${narrow}`;
+      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries ${O().did} about ${gap} (mostly ${mainCountries("dep", 3)}, in the years they were not independent; any years after independence count under the new model)${narrow}`;
       return `${PLURAL[r.key]} ${O().did} about ${gap}, in the years they had that model${narrow}`;
     });
     const lead = clear.length === 0
@@ -470,7 +484,7 @@
     d3.select("#bars-note").text(
       `${O().short} from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. ` +
       (state.outcome === "income"
-        ? `Expected growth here: the average growth of the countries in the data that same year, minus about ${fmt2(-result.beta * Math.LN2)} points a year for each doubling of income above the typical country that year (plus as much for each halving below it).`
+        ? `Expected growth here: the average growth of the countries in the data that same year, ${result.beta < 0 ? "minus" : "plus"} about ${fmt2(Math.abs(result.beta) * Math.LN2)} points a year for each doubling of income above the typical country that year (${result.beta < 0 ? "plus" : "minus"} as much for each halving below it).`
         : O().catchUp(result.beta)) +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }
@@ -550,7 +564,7 @@
     g.append("circle").attr("r", 5.5).attr("fill", (s) => (s.main ? MODEL_BY_KEY[s.main].color : "#bbb"));
     g.append("text").attr("x", 8).attr("y", 4).text((s) => s.name);
     const rr = pearson(all.map((s) => s[state.sx]), all.map((s) => s[state.sy]));
-    d3.select("#scatter-note").html(`Correlation across all ${all.length} countries with data, shown or not: <strong>${fmt2(rr)}</strong> (from −1 to 1). With this few countries a correlation under about 0.35 either way could easily be chance, and none of it shows cause.` +
+    d3.select("#scatter-note").html(`Correlation across all ${all.length} countries with data, shown or not: <strong>${fmt2(rr)}</strong> (from −1 to 1). With ${all.length} countries a correlation under about ${fmt2(1.96 / Math.sqrt(all.length))} either way could easily be chance, and none of it shows cause.` +
       (state.sx === "efw" ? " Fraser averages cover only 1970 on (1950–65 estimates excluded)." : "") +
       (state.sx === "top1" || state.sx === "life" ? " Averages cover only the years with a published figure, which differ a lot between countries." : ""));
   }
