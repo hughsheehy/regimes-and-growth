@@ -96,3 +96,8 @@ table.robust td { vertical-align: top; }
 .answer { font-size: 1.02rem; margin: 0.4rem 0 0.6rem; }
 
 .tip-note { opacity: 0.75; font-size: 0.9em; }
+/* the robustness table is for reading only: no pointer, text wraps */
+table.robust th, table.robust tbody tr { cursor: default; }
+table.robust th, table.robust td { white-space: normal; text-align: left; }
+table.robust td[rowspan] { width: 34%; font-weight: 600; vertical-align: top; }
+table.robust tbody tr:has(td[rowspan]) td { border-top: 2px solid var(--line); }
