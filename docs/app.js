@@ -370,7 +370,7 @@
     level: { title: "Income per person", series: "gdppc", log: true, gap: 1, fmt: (v) => "$" + fmtInt(v),
       note: "GDP per person in 2011 international dollars (Maddison), so adjusted for inflation and for price differences between countries. Dashed after 2022: carried forward with World Bank growth rates. Log scale: equal steps up are equal percentage rises." },
     mult: { title: "Income per person, multiplied since the first year", series: "gdppc", log: true, gap: 1, base: true, fmt: (v) => fmt1(v) + "×",
-      note: "Each country's income divided by its own first figure in the period (Maddison, 2011 international dollars). Log scale." },
+      note: "Each country's income divided by its figure in the first year of the period (Maddison, 2011 international dollars). Where Maddison has no figure for that year, the country's first later figure is used instead and its label says so (for example Ireland, whose first figure is 1913), so its multiple covers fewer years. Log scale." },
     life: { title: "Life expectancy at birth", series: "life", log: false, gap: 5, fmt: (v) => fmt1(v) + " yr",
       note: "Years (Our World in Data). Before 1950 many countries have a figure only every five or ten years; points more than five years apart are not joined." },
     hdi: { title: "Human development index, without democracy", series: "hdi", log: false, gap: 5, fmt: (v) => fmtInt(v), scale: 100,
@@ -384,14 +384,15 @@
     const shown = data.countries.filter((c) => state.shown.has(c.iso));
     const series = shown.map((c) => {
       const arr = c[L.series];
-      let base = null;
-      if (L.base) for (let y = state.from; y <= state.to && base == null; y++) base = arr[idx(y)];
+      let base = null, baseYear = null;
+      if (L.base) for (let y = state.from; y <= state.to && base == null; y++) { base = arr[idx(y)]; if (base != null) baseYear = y; }
       const pts = [];
       for (let y = state.from; y <= state.to; y++) {
         const v = arr[idx(y)];
         if (v != null) pts.push({ y, v: L.base ? v / base : L.scale ? v * L.scale : v, m: classify(c, idx(y)) });
       }
-      return { c, pts };
+      // late: the country's first figure comes after the chosen start year
+      return { c, pts, baseYear, late: L.base && baseYear > state.from };
     }).filter((d) => d.pts.length > 1);
     const maxV = d3.max(series, (d) => d3.max(d.pts, (p) => p.v)) ?? 2;
     const minV = d3.min(series, (d) => d3.min(d.pts, (p) => p.v)) ?? 0.5;
@@ -418,7 +419,7 @@
           const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
           const p = s.pts.find((q) => q.y === yr);
           const p2 = p || s.pts.reduce((best, q) => (Math.abs(q.y - yr) < Math.abs(best.y - yr) ? q : best), s.pts[0]);
-          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)} · ${p2.m ? modelName(s.c, idx(p2.y), p2.m) : "no V-Dem data"}`);
+          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)}${s.late ? ` its ${s.baseYear} income (no figure before ${s.baseYear})` : ""} · ${p2.m ? modelName(s.c, idx(p2.y), p2.m) : "no V-Dem data"}`);
         })
         .on("mouseleave", hideTip);
       for (let k = 1; k < s.pts.length; k++) {
@@ -453,7 +454,7 @@
       ? `${series.length} countries: too many to label. Hover over a line to see which it is, or click one to highlight and label it.` : "");
     g.selectAll("text.end").data(ends).join("text").attr("class", (d) => state.highlight && state.highlight !== d.s.c.iso ? "dim" : null)
       .attr("x", (d) => d.x + 6).attr("y", (d) => d.y + 4).style("cursor", "pointer")
-      .text((d) => `${d.s.c.name} ${L.fmt(d.v)}`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
+      .text((d) => `${d.s.c.name} ${L.fmt(d.v)}${d.s.late ? ` since ${d.s.baseYear}` : ""}`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
   }
 
   // ---------- bars ----------
