@@ -50,11 +50,11 @@
 
   <section class="card">
     <h2>How did income grow under each model?</h2>
-    <p class="note">Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent). The adjusted measure compares it with what was expected for a country with that income in that year (year effects plus starting income), so a model is not flattered by the era it dominated or by catch-up from poverty. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
+    <p class="note">Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent). The adjusted measure compares it with <a href="#how-to-read">expected growth</a>: the average growth of the countries in the data in that same year, adjusted for how rich the country already was. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by catch-up from poverty. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
     <div class="row">
       <label>Measure
         <select id="measure">
-          <option value="adj" selected>Growth above or below expected (points)</option>
+          <option value="adj" selected>Growth versus expected: same year, adjusted for income (points)</option>
           <option value="raw">Average growth, unadjusted (% a year)</option>
         </select>
       </label>
@@ -65,7 +65,7 @@
 
   <section class="card" id="factors-card">
     <h2>Which factors go with faster or slower growth?</h2>
-    <p class="note">Each row reads "more of this goes with faster (right) or slower (left) growth". The figure is the points of growth a year above or below expected (the same measure as above) that go with one typical step up in the factor (one standard deviation), measured in the year the growth is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster growth. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
+    <p class="note">Each row reads "more of this goes with faster (right) or slower (left) growth". The figure is the points of growth a year above or below <a href="#how-to-read">expected growth</a> (the same-year average, adjusted for income, as above) that go with one typical step up in the factor (one standard deviation), measured in the year the growth is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster growth. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
     <div class="row">
       <label>Compare
         <select id="within">
@@ -118,7 +118,7 @@
       <label>Vertical axis
         <select id="sy">
           <option value="growth">Average growth (% a year)</option>
-          <option value="excess">Growth above or below expected (points)</option>
+          <option value="excess">Growth versus expected: same year, adjusted for income (points)</option>
         </select>
       </label>
     </div>
@@ -159,11 +159,11 @@
     <h3>The estimates</h3>
     <ul>
       <li>Growth is the change in log income from one year to the next, only where both years have a figure.</li>
-      <li>The adjusted figure is what is left after removing the average growth of all 32 countries in that year and the pull of starting income (poorer countries tend to grow faster). It is a single regression fitted on all countries in the period.</li>
+      <li><strong>Expected growth</strong> is the prediction from one regression fitted on all 32 countries in the chosen period: growth on a separate average for each year (year fixed effects) plus the log of the country's income at the start of the year. In words: the average growth of the countries in the data that year, adjusted up for countries poorer than the typical one that year and down for richer ones. "Growth versus expected" is actual growth minus that prediction.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
-      <li>The ten-year view averages each country's growth above expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
-      <li>The factor ranking regresses growth above expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
+      <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
+      <li>The factor ranking regresses growth versus expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
     <h3>What it does not say</h3>
     <ul>

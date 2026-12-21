@@ -69,3 +69,5 @@ tbody tr { cursor: pointer; }
 .lede-list .range { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
 .how-to-read { font-size: 0.9rem; background: color-mix(in srgb, var(--accent) 7%, transparent); border-left: 3px solid var(--accent); border-radius: 4px; padding: 8px 12px; margin: 12px 0 4px; }
 .list-head { font-size: 0.88rem; color: var(--muted); margin: 10px 0 0; }
+.how-to-read ul { margin: 6px 0 0; padding-left: 18px; }
+.how-to-read li { margin: 4px 0; }

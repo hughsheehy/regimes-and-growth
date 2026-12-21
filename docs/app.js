@@ -155,9 +155,12 @@
       `<li class="${isClear(r) ? "clear" : "unclear"}"><i style="background:${r.color}"></i>${r.label}: <strong>${signed(r.adj)}</strong> <span class="range">(likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})</span></li>`).join("");
     d3.select("#lede").html(
       `From ${state.from} to ${state.to}, once you allow for the period and how rich each country already was, ${lead}` +
-      `<div class="how-to-read"><strong>How to read the figures.</strong> Each is a gap between two growth rates, in percentage points a year: what a country actually grew, minus what was expected for a country that rich in that year (the average of all 32 countries that year, adjusted for income). ` +
-      `For example, if a country like that would normally have grown <strong>2.0%</strong> a year and it grew <strong>${fmt1(2 + ex.adj)}%</strong>, the figure is <strong>${signed(ex.adj)}</strong>. It is not a percentage of income or of the average.</div>` +
-      `<p class="list-head">Points of growth a year, versus expected:</p>` +
+      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each figure compares a country's actual growth with its <em>expected</em> growth, in percentage points a year.` +
+      `<ul><li><strong>Expected growth</strong> is how fast the countries in this data grew on average in that same year, adjusted for how rich the country already was. ` +
+      `Poorer countries usually grow faster as they catch up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: here, a country twice as rich as the typical one is expected to grow about ${fmt2(-result.beta * Math.LN2)} points a year slower. ` +
+      `Because it is tied to the year, a depression or a world war lowers every country's expected growth and a post-war boom raises it.</li>` +
+      `<li><strong>Example:</strong> if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + ex.adj)}%</strong>, the figure is <strong>${signed(ex.adj)}</strong>. It is not a percentage of income or of the average.</li></ul></div>` +
+      `<p class="list-head">Points of growth a year, versus expected growth:</p>` +
       `<ul class="lede-list">${list}</ul>` +
       `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across 32 countries, not proof of cause.</span>`);
   }
@@ -198,7 +201,7 @@
       (state.horizon === "decade"
         ? `${state.from}–${state.to}, average growth over each decade against the factor at its start (${state.lag === 0 ? "same year" : state.lag === 1 ? "one year earlier" : "five years earlier"}). Figures are points of growth a year, averaged over the decade. `
         : `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the growth. `) +
-      `r is the plain correlation with growth above expected. Even the largest values here mean a factor accounts for only a few percent of the differences in growth${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
+      `r is the plain correlation with growth versus expected. Even the largest values here mean a factor accounts for only a few percent of the differences in growth${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
   }
 
   // ---------- lines ----------
@@ -304,7 +307,7 @@
     const hl = state.highlight ? data.countries.find((c) => c.iso === state.highlight).name : null;
     d3.select("#bars-note").text(
       `Growth from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"}. ` +
-      `Each extra 1% of starting income lowers expected growth by ${fmt2(-result.beta / 100)} points.` +
+      `Expected growth here: the average growth of the countries in the data that same year, minus about ${fmt2(-result.beta * Math.LN2)} points a year for each doubling of income above the typical country that year (plus as much for each halving below it).` +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }
 
@@ -359,7 +362,7 @@
     return s / Math.sqrt(sa * sb);
   }
   const SX = { corr: "Average corruption (0–100)", libdem: "Average liberal democracy (0–1)", stown: "Average state ownership (0–4)", efw: "Average Fraser economic freedom (0–10)", life: "Average life expectancy (years)", top1: "Average top 1% income share (%)" };
-  const SY = { growth: "Average growth (% a year)", excess: "Growth above or below expected (points)" };
+  const SY = { growth: "Average growth (% a year)", excess: "Growth versus expected (points a year)" };
   function renderScatter() {
     const all = data.countries.map(countrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
     const W = 960, H = 460, m = { t: 14, r: 120, b: 44, l: 56 };
@@ -435,7 +438,7 @@
     { key: "last", label: "Last income", f: (s) => (s.last ? fmtInt(s.last) : "–") },
     { key: "mult", label: "Multiple", f: (s) => (s.mult ? fmt1(s.mult) + "×" : "–") },
     { key: "growth", label: "Growth, % a year", f: (s) => (s.growth != null ? fmt2(s.growth) : "–") },
-    { key: "excess", label: "Above expected, pt", f: (s) => (s.excess != null ? signed(s.excess) : "–") },
+    { key: "excess", label: "Growth vs expected, pt a year", f: (s) => (s.excess != null ? signed(s.excess) : "–") },
     { key: "libdem", label: "Liberal democracy (0–1)", f: (s) => (s.libdem != null ? fmt2(s.libdem) : "–") },
     { key: "stown", label: "State ownership (0–4)", f: (s) => (s.stown != null ? fmt1(s.stown) : "–") },
     { key: "corr", label: "Corruption (0–100)", f: (s) => (s.corr != null ? fmt1(s.corr) : "–") },
