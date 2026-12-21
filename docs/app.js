@@ -25,19 +25,18 @@
     income: {
       noun: "growth", short: "Growth", did: "grew", period: "year", unit: "points a year", u: "pt", rawUnit: "% a year", raw: (v) => fmt1(v) + "%",
       gap: (v) => `${fmt1(Math.abs(v))} points a year ${v > 0 ? "faster" : "slower"}`,
-      levelEach: "how rich each country already was", levelThe: "how rich the country already was",
-      catchUp: (b) => b < 0
-        ? `Poorer countries grew faster here as they caught up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: a country twice as rich as the typical one is expected to grow about ${fmt2(-b * Math.LN2)} points a year slower.`
-        : `Poorer countries did not automatically catch up here: in the same year, richer countries grew slightly faster, so the expected figure is a little higher for a richer country. A country twice as rich as the typical one is expected to grow about ${fmt2(b * Math.LN2)} points a year faster.`,
-      example: (a) => `if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + a)}%</strong>, the figure is <strong>${signed(a)}</strong>. It is not a percentage of income or of the average.`,
-      what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent).",
+      bench: "the same-year average", benchTag: "same-year average", levelEach: "the year",
+      explain: () => `Each bar compares a country's growth with <em>the same-year average</em>: the average growth of all the countries in the data in that same year. That takes out the era, so a model is not credited for the post-war boom or blamed for the Depression. It is not adjusted for how rich a country already was, on purpose: if a model helped make countries rich, adjusting for income would take away its credit.`,
+      example: (a) => `if all countries grew <strong>2.0%</strong> on average that year and the country grew <strong>${fmt1(2 + a)}%</strong>, the figure is <strong>${signed(a)}</strong>. It is in percentage points, not a percentage of income or of the average.`,
+      what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent), compared with the average growth of all the countries in the data in that same year.",
       title: "Did any model grow faster?", faster: "faster or slower growth",
       note: "Income: GDP per person, adjusted for inflation and for price differences between countries (Maddison Project, 2011 international dollars).",
     },
     life: {
       noun: "gain in life expectancy", short: "Life expectancy gain", did: "gained", period: "period", unit: "years of life expectancy per decade", u: "yr/decade", rawUnit: "years per decade", raw: (v) => fmt1(v) + " yr",
       gap: (v) => `${fmt1(Math.abs(v))} years of life expectancy per decade ${v > 0 ? "more" : "less"}`,
-      levelEach: "how long people already lived in each country", levelThe: "how long people already lived there",
+      bench: "the expected gain", benchTag: "expected", levelEach: "how long people already lived in each country",
+      explain: () => `Each bar compares a country's gain with its <em>expected gain</em>: the average gain of the countries that started at a similar life expectancy (in the same five-year band, for example 60 to 65) in the same years. Life expectancy cannot be compared with a plain average, because gains are large where lives are short and small where they are already long.`,
       catchUp: () => `Gains depend a lot on where a country starts: they are largest where lives are short and small where lives are already long, and not along a straight line. So each country is compared with countries whose life expectancy started in the same five-year band (for example 60 to 65) in the same years.`,
       example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
@@ -47,7 +46,8 @@
     hdi: {
       noun: "gain in human development", short: "HDI gain", did: "gained", period: "period", unit: "HDI points per decade", u: "pt/decade", rawUnit: "HDI points per decade", raw: (v) => fmt1(v),
       gap: (v) => `${fmt1(Math.abs(v))} HDI points per decade ${v > 0 ? "more" : "less"}`,
-      levelEach: "how developed each country already was", levelThe: "how developed the country already was",
+      bench: "the expected gain", benchTag: "expected", levelEach: "how developed each country already was",
+      explain: () => `Each bar compares a country's gain with its <em>expected gain</em>: the average gain of the countries that started in the same ten-point band of the index (for example 60 to 70) in the same years. A plain average will not do here, because gains are fastest in the middle of the scale and slow at both ends, where there is less room left to rise.`,
       catchUp: () => `Gains rise and then fall with the starting level: they are fastest for countries between about 30 and 60, and slower at the bottom and near the top, where there is less room left to rise. So each country is compared with countries that started in the same ten-point band (for example 60 to 70) in the same years, rather than along a straight line.`,
       example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
@@ -196,9 +196,14 @@
   function renderLede() {
     const inc = incomeResult.rows.filter((r) => r.n > 0);
     const incClear = inc.filter((r) => clearCI(r.adjCI));
-    const f1 = incClear.length
-      ? `Only ${list(incClear.map((r) => `${PLURAL[r.key]} (${signed(r.adj)} points a year)`))} differed clearly from what was expected; every other model was within the range of chance.`
-      : "None differed clearly from what was expected for their era and starting income: every model's figure is within the range of chance.";
+    const up = (t) => t[0].toUpperCase() + t.slice(1);
+    const h1 = incClear.length
+      ? up(list(incClear.map((r) => `${PLURAL[r.key]} grew ${r.adj > 0 ? "slightly faster" : "slightly slower"}`))) + "; no other model differed clearly."
+      : "No model grew clearly faster.";
+    const f1 = (incClear.length
+      ? `Compared with the average growth of all countries in the same year, ${list(incClear.map((r) => `${PLURAL[r.key]} grew about ${OUT.income.gap(r.adj)} (likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})`))}. Every other model was within the range of chance.`
+      : "Compared with the average growth of all countries in the same year, every model's figure is within the range of chance.") +
+      " The differences are small: a few tenths of a point a year.";
     const at = (r, h) => r.series.find((p) => p.h === h);
     const d25 = at(switches.dem, 25), m10 = at(switches.mkt, 10);
     const rp = (v) => `${Math.round(Math.abs(v))}% ${v >= 0 ? "richer" : "poorer"}`;
@@ -215,7 +220,7 @@
       : "No model clearly differed in life expectancy for a given income.";
     d3.select("#lede").html(
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
-      `<li><strong>No model grew clearly faster.</strong> ${f1} <a href="#growth-card">Details</a></li>` +
+      `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
       `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
       `<li><strong>Where they differ is what income bought.</strong> ${f3} <a href="#given-card">Details</a></li></ol>` +
       `<p class="caveat">All three are associations from history: countries do not pick their model at random. A table in the <a href="#method">method notes</a> shows how much each finding depends on the method.</p>`);
@@ -225,15 +230,14 @@
   function renderHowTo() {
     const rows = result.rows.filter((r) => r.n > 0);
     const clear = rows.filter((r) => clearCI(r.adjCI));
-    const said = clear.map((r) => `${PLURAL[r.key]} ${O().did} about <strong>${O().gap(r.adj)}</strong> than expected`);
+    const said = clear.map((r) => `${PLURAL[r.key]} ${O().did} about <strong>${O().gap(r.adj)}</strong> than ${O().bench}`);
     const lead = clear.length === 0
-      ? `no model differs clearly from expected ${O().noun}.`
-      : `${list(said)}; no other model differs clearly from expected ${O().noun}.`;
+      ? `no model differs clearly from ${O().bench}.`
+      : `${list(said)}; no other model differs clearly from ${O().bench}.`;
     const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
     d3.select("#how-to-read-box").html(
       `<p class="answer">${state.from}–${state.to}: ${lead}</p>` +
-      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each bar compares actual ${O().noun} with <em>expected</em> ${O().noun}, in ${O().unit}. ` +
-      `Expected ${O().noun} is the average for the countries in this data in the same ${O().period}, adjusted for ${O().levelThe}. ${O().catchUp(result.beta)} ` +
+      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> ${O().explain()} Figures are in ${O().unit}. ` +
       `<strong>Example:</strong> ${O().example(ex.adj)}</div>`);
   }
 
@@ -266,7 +270,7 @@
       (state.horizon === "decade"
         ? `${state.from}–${state.to}, average ${O().noun} over each decade against the factor at its start (${state.lag === 0 ? "same year" : state.lag === 1 ? "one year earlier" : "five years earlier"}). Figures are in ${O().unit}, averaged over the decade. `
         : `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. `) +
-      `r is the plain correlation with ${O().noun} versus expected. Even the largest values here mean a factor accounts for only a few percent of the differences${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
+      `r is the plain correlation with ${O().noun} versus ${O().bench}. Even the largest values here mean a factor accounts for only a few percent of the differences${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
   }
 
   // ---------- income levels ----------
@@ -494,13 +498,9 @@
     const hl = state.highlight ? data.countries.find((c) => c.iso === state.highlight).name : null;
     d3.select("#bars-title").text(O().title);
     d3.select("#bars-what").text(O().what);
-    d3.select("#bars-noun").text("expected " + O().noun);
-    d3.select("#bars-level").text(O().levelThe);
     d3.select("#bars-note").text(
       `${O().short} from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. ` +
-      (state.outcome === "income"
-        ? `Expected growth here: the average growth of the countries in the data that same year, ${result.beta < 0 ? "minus" : "plus"} about ${fmt2(Math.abs(result.beta) * Math.LN2)} points a year for each doubling of income above the typical country that year (${result.beta < 0 ? "plus" : "minus"} as much for each halving below it).`
-        : O().catchUp(result.beta)) +
+      "Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries. A whisker crossing zero means the data cannot tell the model apart from the benchmark." +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }
 
@@ -631,7 +631,7 @@
   const SX = { corr: "Average corruption (0–100)", libdem: "Average liberal democracy (0–1)", stown: "Average state ownership (0–4)", efw: "Average Fraser economic freedom (0–10)", life: "Average life expectancy (years)", top1: "Average top 1% income share (%)" };
   const SY = { growth: "Average income growth (% a year)", excess: "" };
   function renderScatter() {
-    SY.excess = `${O().short} versus expected (${O().unit})`;
+    SY.excess = `${O().short} versus ${O().benchTag} (${O().unit})`;
     d3.select("#sy option[value=excess]").text(SY.excess);
     const all = data.countries.map(countrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
     const W = 960, H = 460, m = { t: 14, r: 120, b: 44, l: 56 };
@@ -707,7 +707,7 @@
     { key: "last", label: "Last income", f: (s) => (s.last ? fmtInt(s.last) : "–") },
     { key: "mult", label: "Multiple", f: (s) => (s.mult ? fmt1(s.mult) + "×" : "–") },
     { key: "growth", label: "Growth, % a year", f: (s) => (s.growth != null ? fmt2(s.growth) : "–") },
-    { key: "excess", label: "Growth vs expected, pt a year", f: (s) => (s.excess != null ? signed(s.excess) : "–") },
+    { key: "excess", label: "Growth vs same-year average, pt a year", f: (s) => (s.excess != null ? signed(s.excess) : "–") },
     { key: "libdem", label: "Liberal democracy (0–1)", f: (s) => (s.libdem != null ? fmt2(s.libdem) : "–") },
     { key: "stown", label: "State ownership (0–4)", f: (s) => (s.stown != null ? fmt1(s.stown) : "–") },
     { key: "corr", label: "Corruption (0–100)", f: (s) => (s.corr != null ? fmt1(s.corr) : "–") },
@@ -717,7 +717,7 @@
     { key: "main", label: "Years in each model", f: null },
   ];
   function renderTable() {
-    COLS.find((c) => c.key === "excess").label = `${O().short} vs expected, ${O().u}`;
+    COLS.find((c) => c.key === "excess").label = `${O().short} vs ${O().benchTag}, ${O().u}`;
     const rows = data.countries.filter((c) => state.shown.has(c.iso)).map(countrySummary);
     const { key, dir } = state.sort;
     rows.sort((a, b) => {

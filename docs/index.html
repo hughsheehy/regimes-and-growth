@@ -71,7 +71,7 @@
       </label>
       <p class="note" id="outcome-note"></p>
     </div>
-    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by how rich or poor its countries already were. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
+    <p class="note"><span id="bars-what"></span></p>
     <div id="how-to-read-box"></div>
     <div id="bars" class="chart"></div>
     <p class="note" id="bars-note"></p>
@@ -115,7 +115,7 @@
     <summary>More charts: factors, income levels, the map of models, country averages, economic freedom, table</summary>
   <section class="card" id="factors-card">
     <h2 id="factors-title">Which factors go with faster or slower growth?</h2>
-    <p class="note">Each row reads "more of this goes with a faster (right) or slower (left) <span id="factors-noun">growth</span>". The figure is in <span id="factors-unit">points a year</span>, above or below the <a href="#how-to-read">expected figure</a> (the average for the same years, adjusted for the starting level, as above), that goes with one typical step up in the factor (one standard deviation), measured in the year the change is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster improvement. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
+    <p class="note">Each row reads "more of this goes with a faster (right) or slower (left) <span id="factors-noun">growth</span>". The figure is in <span id="factors-unit">points a year</span>, above or below the <a href="#how-to-read">benchmark</a> used in section 1, that goes with one typical step up in the factor (one standard deviation), measured in the year the change is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster improvement. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
     <div class="row">
       <label>Compare
         <select id="within">
@@ -178,7 +178,7 @@
       <label>Vertical axis
         <select id="sy">
           <option value="growth">Average income growth (% a year)</option>
-          <option value="excess">Versus expected</option>
+          <option value="excess">Versus the benchmark</option>
         </select>
       </label>
     </div>
@@ -221,25 +221,27 @@
     <h3>The estimates</h3>
     <ul>
       <li>Growth is the change in log income from one year to the next, only where both years have a figure.</li>
-      <li><strong>Expected growth</strong> is the prediction from one regression fitted on all 146 countries in the chosen period: growth on a separate average for each year (year fixed effects) plus the log of the country's income at the start of the year. In words: the average growth of the countries in the data that year, adjusted up for countries poorer than the typical one that year and down for richer ones. "Growth versus expected" is actual growth minus that prediction.</li>
+      <li><strong>The same-year average</strong> is the benchmark for income growth: the average growth of all the countries in the data in that same year. It takes out the era (wars, the Depression, the post-war boom, 2008) without anything more elaborate. An earlier version also adjusted for each country's starting income; it was dropped because, if a model helped make countries rich, that adjustment takes away its credit. The robustness table shows what it and other benchmarks give.</li>
       <li id="hdi-note"><strong>* The human development index (HDI)</strong> is a composite, built here the way Leandro Prados de la Escosura builds his historical index (<em>Human Development and the Path to Freedom</em>, 2022) but with one part left out. It is the geometric mean of three scores, each from 0 to 1: health, life expectancy scaled between 20 and 85 years; education, mean years of schooling scaled between 0 and 15; income, the log of GDP per person scaled between $100 and $47,000 at 1990 prices (converted to Maddison's 2011 dollars). It is shown multiplied by 100, every five years, where all three parts exist. Prados de la Escosura's "augmented" version, published by Our World in Data, adds a fourth score, V-Dem's liberal democracy index: that would make democracies score higher by construction, which is circular on a page that compares regimes, so it is left out here. The index still contains income and life expectancy, so it overlaps with both of the other outcomes; a geometric mean also means a low score on one part pulls the whole index down more than an average would. This is a reconstruction, not his published series.</li>
       <li>Life expectancy and HDI gains use the change between two published figures (up to five years apart, as a rate per decade), weighted by the years it covers. They are compared with the average change of the countries in the data over the same years <em>and</em> at a similar starting level: within five-year bands of life expectancy, or ten-point bands of the HDI. A straight-line adjustment, as used for income, does not fit here: HDI gains are fastest in the middle of the scale and slow at both ends, so a straight line over-predicted gains for the countries near the top (mostly market democracies) and under-predicted them for those in the middle (many autocracies). In an earlier version that made market autocracies look clearly better on the HDI; with like-for-like bands the difference disappears.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
       <li>The health and education view compares levels, not changes, so nothing has to compound. Its index is the HDI without the income part: the geometric mean of the health and education scores, times 100. Each figure is compared with the average for countries in the same year and the same band of log income (0.25 wide, so incomes within about 28%), by year and band effects. Income is held equal this way rather than adjusted along a line, because health and schooling rise steeply with income in poor countries and flatten out in rich ones. It asks which models turned income into longer and better-educated lives, not which made countries richer. Reverse effects are possible here too: healthier, better-schooled people can also sustain a particular kind of government.</li>
       <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers do not set the benchmark. By default major oil and gas exporters are left out, both as switchers and as comparisons (Algeria, Angola, Bahrain, Republic of the Congo, Equatorial Guinea, Gabon, Iran, Iraq, Kuwait, Libya, Nigeria, Oman, Qatar, Saudi Arabia, Sudan, Trinidad and Tobago, United Arab Emirates, Venezuela, Yemen): their income follows the oil price far more than any model, and many of them have state-dominated economies, so in an oil boom they made every market reform look bad. Growth studies often leave them out for the same reason (Mankiw, Romer and Weil 1992).</li>
-      <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
-      <li>The factor ranking regresses growth versus expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
+      <li>The ten-year view averages each country's growth versus the benchmark over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
+      <li>The factor ranking regresses growth versus the benchmark on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
     <h3>How much the findings depend on the choices</h3>
     <p>Several choices above were made after seeing early results: leaving out oil exporters, comparing switches within the same region, and comparing life expectancy and HDI gains within bands of starting level. Each fixed a comparison that was plainly unfair, but changing methods after seeing results can steer the answer, so this table shows what the alternatives give. Figures are for 1900–2025; * marks a 95% range that excludes zero.</p>
     <div class="table-wrap"><table class="robust">
       <thead><tr><th>Finding</th><th>Version</th><th>Result</th></tr></thead>
       <tbody>
-        <tr><td rowspan="4">1. No model grew clearly faster (income, models clearly different from average)</td><td>Main: model of the year before</td><td>none</td></tr>
-        <tr><td>Model of the same year</td><td>none</td></tr>
-        <tr><td>Model five years before</td><td>none</td></tr>
-        <tr><td>1950 onwards only</td><td>colonies −0.4 points a year*</td></tr>
+        <tr><td rowspan="6">1. Growth versus the benchmark: market democracies; models clearly different (points a year)</td><td>Main: same-year average, model of the year before</td><td>+0.2 (0.0 to +0.4); none clear</td></tr>
+        <tr><td>Model of the same year</td><td>+0.2 (0.0 to +0.4); colonies −0.3*</td></tr>
+        <tr><td>Model five years before</td><td>+0.1 (−0.1 to +0.4); none clear</td></tr>
+        <tr><td>1950 onwards only</td><td>+0.2 (0.0 to +0.5); colonies −0.5*</td></tr>
+        <tr><td>Same-year average adjusted for starting income (the earlier "expected" growth)</td><td>+0.1 (−0.1 to +0.2); none clear</td></tr>
+        <tr><td>One long-run average for all years (1.9% a year), not the same year</td><td>+0.3 (+0.1 to +0.5)*; credits rich democracies for the post-war boom</td></tr>
         <tr><td rowspan="6">2a. Income 25 years after a switch to democracy</td><td>Main: same region, no oil exporters</td><td>+15% (−3 to +31)</td></tr>
         <tr><td>Anywhere, no oil exporters</td><td>+13% (+3 to +25)*</td></tr>
         <tr><td>Same region, with oil exporters</td><td>+6% (−8 to +23)</td></tr>
@@ -259,7 +261,7 @@
         <tr><td>Oil exporters left out</td><td>+0.5* / −0.6 / +3.0*</td></tr>
       </tbody>
     </table></div>
-    <p>In short: finding 1 holds in every version. In finding 2, democracy is followed by higher income in most versions but clearly so in only one, while leaving a market economy is followed by lower income in every version and clearly so in half. In finding 3, market democracies and state-run autocracies are above the comparison in every version; the low figure for mixed-economy autocracies comes mostly from oil states, whose income buys less health than its size suggests.</p>
+    <p>In short: finding 1 holds in every version that takes out the era: market democracies come out a little ahead (+0.1 to +0.2 points a year) but never clearly, and colonies clearly behind in two versions. In finding 2, democracy is followed by higher income in most versions but clearly so in only one, while leaving a market economy is followed by lower income in every version and clearly so in half. In finding 3, market democracies and state-run autocracies are above the comparison in every version; the low figure for mixed-economy autocracies comes mostly from oil states, whose income buys less health than its size suggests.</p>
     <h3>Limits</h3>
     <ul>
       <li>These are associations from history, not causes. Countries choose and change their models for reasons that also affect how they do: crises, wars, booms, foreign pressure. No method here removes that.</li>

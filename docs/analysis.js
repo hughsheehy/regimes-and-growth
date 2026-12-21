@@ -42,7 +42,11 @@
   // published figures n years apart; level() is the starting level that the
   // "expected" adjustment allows for (poorer or less healthy countries catch up).
   const OUTCOMES = {
-    income: { series: "gdppc", maxGap: 1, change: (a, b, n) => (100 * Math.log(b / a)) / n, level: (a) => Math.log(a), skipFactors: [] },
+    // Income: compared with the average growth of all countries in the same
+    // year only. Starting income is deliberately not adjusted for: if a model
+    // helped make countries rich, adjusting for income would take away its credit.
+    // level 0 makes the straight-line term vanish, leaving year averages.
+    income: { series: "gdppc", maxGap: 1, change: (a, b, n) => (100 * Math.log(b / a)) / n, level: () => 0, skipFactors: [] },
     // band: compare with countries in the same band of starting level rather
     // than along a straight line, because gains rise and then fall with level
     life: { series: "life", maxGap: 5, change: (a, b, n) => (10 * (b - a)) / n, level: (a) => a, band: 5, skipFactors: ["life"] },

@@ -43,8 +43,9 @@ public data and changes how it is done:
 
 The page leads with three findings, each with one chart and fixed methods:
 
-1. No political or economic model grew clearly faster, once the era and
-   starting income are allowed for.
+1. No political or economic model grew clearly faster, once
+   the era is allowed for (each country is compared with the average growth
+   of all countries in the same year).
 2. Before and after a switch of model, the signs are weak: becoming a
    democracy is followed by higher income and leaving a market economy by
    lower income, but neither is clear of chance in the main version.
