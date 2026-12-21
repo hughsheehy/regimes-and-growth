@@ -125,6 +125,17 @@
     return { e, beta: null };
   }
 
+  // Democracies and autocracies pooled (colonies left out), and the gap between them.
+  function groupMeans(obs, values) {
+    const s = { dem: [0, 0], aut: [0, 0] };
+    obs.forEach((o, k) => {
+      const g = o.m && o.m.startsWith("dem_") ? "dem" : o.m && o.m.startsWith("aut_") ? "aut" : null;
+      if (g) { s[g][0] += o.w * values[k]; s[g][1] += o.w; }
+    });
+    const dem = s.dem[0] / s.dem[1], aut = s.aut[0] / s.aut[1];
+    return { dem, aut, gap: dem - aut };
+  }
+
   function meansByModel(obs, values) {
     const s = {};
     obs.forEach((o, k) => {
@@ -169,7 +180,7 @@
       byCountry.get(o.c).push(o);
     });
     const ids = [...byCountry.keys()];
-    const draws = { raw: {}, adj: {} };
+    const draws = { raw: {}, adj: {}, groups: { dem: [], aut: [], gap: [] } };
     MODELS.forEach((m) => { draws.raw[m.key] = []; draws.adj[m.key] = []; });
     const rand = rng(seed);
     for (let b = 0; b < reps; b++) {
@@ -183,6 +194,8 @@
       const ma = meansByModel(sample, rr.e);
       for (const k in mr) draws.raw[k].push(mr[k]);
       for (const k in ma) draws.adj[k].push(ma[k]);
+      const gm = groupMeans(sample, rr.e);
+      for (const k in gm) draws.groups[k].push(gm[k]);
     }
 
     const rows = MODELS.map((m) => {
@@ -201,7 +214,11 @@
         coverage: draws.adj[m.key].length / reps,
       };
     });
-    return { obs, rows, beta: res.beta, residual: res.e };
+    const gp = groupMeans(obs, res.e);
+    const ciOf = (arr) => { const t = arr.slice().sort((a, b) => a - b); return [quantile(t, 0.025), quantile(t, 0.975)]; };
+    const groups = {};
+    for (const k in gp) groups[k] = { v: gp[k], ci: ciOf(draws.groups[k]) };
+    return { obs, rows, groups, beta: res.beta, residual: res.e };
   }
 
   // Factors compared against growth. sign: which way is "more" of the label.

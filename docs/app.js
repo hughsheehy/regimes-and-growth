@@ -196,14 +196,15 @@
   function renderLede() {
     const inc = incomeResult.rows.filter((r) => r.n > 0);
     const incClear = inc.filter((r) => clearCI(r.adjCI));
-    const up = (t) => t[0].toUpperCase() + t.slice(1);
-    const h1 = incClear.length
-      ? up(list(incClear.map((r) => `${PLURAL[r.key]} grew ${r.adj > 0 ? "slightly faster" : "slightly slower"}`))) + "; no other model differed clearly."
-      : "No model grew clearly faster.";
-    const f1 = (incClear.length
-      ? `Compared with the average growth of all countries in the same year, ${list(incClear.map((r) => `${PLURAL[r.key]} grew about ${OUT.income.gap(r.adj)} (likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})`))}. Every other model was within the range of chance.`
-      : "Compared with the average growth of all countries in the same year, every model's figure is within the range of chance.") +
-      " The differences are small: a few tenths of a point a year.";
+    const s2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+    const G = incomeResult.groups, rngG = (g) => `likely between ${s2(g.ci[0])} and ${s2(g.ci[1])}`;
+    const demClear = clearCI(G.dem.ci), demUp = G.dem.v > 0;
+    const ahead = inc.filter((r) => r.adj >= 0.05 && r.key !== "dep").map((r) => PLURAL[r.key]);
+    const h1 = demClear ? (demUp ? "Democracies grew a little faster." : "Democracies grew a little slower.") : "No model grew clearly faster.";
+    const f1 = `Taken together, democracies grew about ${OUT.income.gap(G.dem.v)} than the average of all countries in the same year (${rngG(G.dem)}), and autocracies about ${OUT.income.gap(G.aut.v)} (${rngG(G.aut)}). ` +
+      (ahead.length ? `Of the separate models, ${list(ahead)} came out ahead` : "No separate model came out ahead") +
+      (incClear.length ? `, and ${list(incClear.map((r) => `${PLURAL[r.key]} (${signed(r.adj)})`))} differed clearly.` : `, though none is clear of chance on its own.`) +
+      ` The gap is small but adds up: ${fmt1(Math.abs(G.dem.v))} points a year over 50 years is about ${Math.round(100 * (Math.exp(Math.abs(G.dem.v) * 0.5) - 1))}% ${G.dem.v >= 0 ? "more" : "less"} income.`;
     const at = (r, h) => r.series.find((p) => p.h === h);
     const d25 = at(switches.dem, 25), m10 = at(switches.mkt, 10);
     const rp = (v) => `${Math.round(Math.abs(v))}% ${v >= 0 ? "richer" : "poorer"}`;
@@ -235,8 +236,10 @@
       ? `no model differs clearly from ${O().bench}.`
       : `${list(said)}; no other model differs clearly from ${O().bench}.`;
     const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
+    const G = result.groups, s2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+    const pooled = !G ? "" : ` Taken together, democracies ${O().did} about <strong>${O().gap(G.dem.v)}</strong> (likely between ${s2(G.dem.ci[0])} and ${s2(G.dem.ci[1])}) and autocracies about ${O().gap(G.aut.v)} (${s2(G.aut.ci[0])} to ${s2(G.aut.ci[1])}) than ${O().bench}.`;
     d3.select("#how-to-read-box").html(
-      `<p class="answer">${state.from}–${state.to}: ${lead}</p>` +
+      `<p class="answer">${state.from}–${state.to}: ${lead}${pooled}</p>` +
       `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> ${O().explain()} Figures are in ${O().unit}. ` +
       `<strong>Example:</strong> ${O().example(ex.adj)}</div>`);
   }
