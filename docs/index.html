@@ -10,20 +10,9 @@
 <body>
 <main>
   <header>
-    <h1>Did the economic model or the regime matter for growth? 146 countries, 1900–2025</h1>
+    <h1>Did the economic model or the regime matter? 146 countries, 1900–2025</h1>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
-    <div class="outcome-bar">
-      <label>What to explain
-        <select id="outcome">
-          <option value="income" selected>Growth of income per person</option>
-          <option value="life">Gains in life expectancy</option>
-          <option value="hdi">Gains in human development (HDI, without democracy)</option>
-        </select>
-      </label>
-      <p class="note" id="outcome-note"></p>
-    </div>
-    <p class="lede" id="lede">Loading…</p>
-    <div class="indicators" id="indicators" aria-live="polite"></div>
+    <div class="lede" id="lede">Loading…</div>
   </header>
 
   <section class="card" id="filters">
@@ -70,24 +59,27 @@
     <p class="note" id="lines-labels-note"></p>
   </section>
 
-  <section class="card">
-    <h2 id="bars-title">How did income grow under each model?</h2>
-    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by how rich or poor its countries already were. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
-    <div class="row">
+  <section class="card" id="growth-card">
+    <h2><span class="num">1</span> <span id="bars-title">Did any model grow faster?</span></h2>
+    <div class="outcome-bar">
       <label>Measure
-        <select id="measure">
-          <option value="adj" selected>Growth versus expected: same year, adjusted for income (points)</option>
-          <option value="raw">Average growth, unadjusted (% a year)</option>
+        <select id="outcome">
+          <option value="income" selected>Growth of income per person</option>
+          <option value="life">Gains in life expectancy</option>
+          <option value="hdi">Gains in human development (HDI, without democracy)</option>
         </select>
       </label>
+      <p class="note" id="outcome-note"></p>
     </div>
+    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by how rich or poor its countries already were. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
+    <div id="how-to-read-box"></div>
     <div id="bars" class="chart"></div>
     <p class="note" id="bars-note"></p>
   </section>
 
   <section class="card" id="switch-card">
-    <h2>Before and after a change of model</h2>
-    <p class="note">A slower but more direct test. Each line follows countries' income from ten years before they switched model to 25 years after, compared with countries that did not switch. Year 0 is the first year on the new side, after at least five years in a row on the old side. Each country's income is set against the median change over the same years in comparison countries that were on the old side the year before the switch, did not cross over during the years being compared, and had an income within a factor of two at the start (and, by default, are in the same region). Whatever happened after the switch counts, including switching back. A flat line before year 0 is a good sign: it means switchers were not already pulling ahead or falling behind. The shaded band is the 95% range from a bootstrap of whole countries.</p>
+    <h2><span class="num">2</span> What followed a change of model?</h2>
+    <p class="note">A slower but more direct test. Each line follows countries' income from ten years before they switched model to 25 years after, compared with similar countries that did not switch. Year 0 is the first year on the new side, after at least five years in a row on the old side. Each country's income is set against the median change over the same years in comparison countries that were on the old side the year before the switch, did not cross over during the years being compared, had an income within a factor of two at the start and are in the same region. Major oil exporters are left out (see the method notes). Whatever happened after the switch counts, including switching back. A flat line before year 0 is a good sign: it means switchers were not already pulling ahead or falling behind. The shaded band is the 95% range from a bootstrap of whole countries.</p>
     <div class="row">
       <label>Switch
         <select id="switch-kind">
@@ -97,13 +89,6 @@
           <option value="from_market">away from a market economy</option>
         </select>
       </label>
-      <label>Compared with
-        <select id="switch-compare">
-          <option value="region" selected>similar-income countries in the same region</option>
-          <option value="any">similar-income countries anywhere</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="switch-oil" checked> Leave out major oil exporters</label>
     </div>
     <div id="switch" class="chart"></div>
     <p class="note" id="switch-note"></p>
@@ -111,7 +96,7 @@
   </section>
 
   <section class="card" id="given-card">
-    <h2>Health and education for a given income</h2>
+    <h2><span class="num">3</span> What did countries get for their income?</h2>
     <p class="note">A different question from growth: for the money a country has, how long do its people live and how much schooling do they get? Every fifth year, each country is compared with countries that had a similar income (within about 28%) in the same year. The bars show how far above or below that comparison each model's countries were. A country counts under the model it had for most of the previous 20 years, because health and schooling build up slowly. Whiskers are 95% intervals from a bootstrap of whole countries.</p>
     <div class="row">
       <label>Measure
@@ -126,6 +111,8 @@
     <p class="note" id="given-note"></p>
   </section>
 
+  <details class="more" id="more">
+    <summary>More charts: factors, income levels, the map of models, country averages, economic freedom, table</summary>
   <section class="card" id="factors-card">
     <h2 id="factors-title">Which factors go with faster or slower growth?</h2>
     <p class="note">Each row reads "more of this goes with a faster (right) or slower (left) <span id="factors-noun">growth</span>". The figure is in <span id="factors-unit">points a year</span>, above or below the <a href="#how-to-read">expected figure</a> (the average for the same years, adjusted for the starting level, as above), that goes with one typical step up in the factor (one standard deviation), measured in the year the change is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster improvement. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
@@ -146,7 +133,6 @@
     <div id="factors" class="chart"></div>
     <p class="note" id="factors-note"></p>
   </section>
-
   <section class="card" id="levels-card">
     <h2>What goes with being rich, rather than growing fast?</h2>
     <p class="note">The same factors, compared with income per person itself instead of its growth. Each dot is a country in the chosen year; the vertical axis is income (log scale). The figure above each chart is the correlation across all countries with data that year (from −1 to 1). These links are much stronger than the links with growth: institutions and health change slowly, so they show up in where countries have ended up rather than in any one decade's growth. They do not say which way the cause runs: richer countries can also afford cleaner government and better healthcare. Where a series is not published every year (Fraser before 2000, life expectancy and the top 1% share before 1950), each country's latest figure from up to four years earlier is used; hover over a dot to see its year.</p>
@@ -159,7 +145,6 @@
     <div class="legend" id="legend-levels"></div>
     <div id="levels-time" class="chart"></div>
   </section>
-
   <section class="card">
     <h2>The map of models, year by year</h2>
     <p class="note">Up: more democratic (V-Dem liberal democracy index). Right: less state ownership of the economy (V-Dem, 0 = the state owns almost everything, 4 = very little). The dashed lines are the cut-offs between state-run, mixed and market economies. Dot size is income per person.</p>
@@ -176,7 +161,6 @@
     <div class="legend" id="legend-compass"></div>
     <div id="compass" class="chart"></div>
   </section>
-
   <section class="card">
     <h2>Country by country: does growth go with corruption, democracy, health or inequality?</h2>
     <p class="note">One dot per country, averaged over the chosen period. Colour: the model it spent most years in. Annual growth is used rather than the total multiple, because countries start in different years.</p>
@@ -201,21 +185,20 @@
     <div id="scatter" class="chart"></div>
     <p class="note" id="scatter-note"></p>
   </section>
-
   <section class="card">
     <h2>Economic freedom according to the Fraser Institute, 1950–2024</h2>
     <p class="note">Economic Freedom of the World, 0 to 10. Filled dots are the official index: one figure every five years from 1970 to 2000, then yearly. Hollow dots are Fraser's rougher separate estimates for 1950–65. Lines join published figures only; nothing in between is estimated. The dashed grey line is the median of the 146 countries. Not used to classify the models (see the notes).</p>
     <div id="fraser" class="small-multiples"></div>
   </section>
-
   <section class="card">
     <h2>Summary by country for the period</h2>
     <p class="note">Income in 2011 international dollars; if the first year is missing, the first available one is used ("From"). Averages of V-Dem scores are over the years the country has them in the period. Click a column heading to sort.</p>
     <div class="table-wrap"><table id="table"></table></div>
   </section>
+  </details>
 
   <section class="card" id="method">
-    <h2>How it is built, and what it does not say</h2>
+    <h2>How it is built, how much it depends on choices, and its limits</h2>
     <h3>Sources</h3>
     <ul>
       <li><strong>Income:</strong> GDP per person from the <a href="https://doi.org/10.34894/INZBF2">Maddison Project Database 2023</a> (Bolt and van Zanden 2024), in 2011 international dollars. It ends in 2022. For 2023 to 2025 each country's 2022 figure is carried forward with the World Bank's growth in GDP per person (<a href="https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD">NY.GDP.PCAP.PP.KD</a>, PPP at constant prices), so only the World Bank's growth rates are used, not its levels; these years are drawn dashed in the line chart. The World Bank has no figures for Cuba, Taiwan or Venezuela, so they stop in 2022. Recent World Bank figures are still revised, and 2025 is the least settled. Licence CC BY 4.0.</li>
@@ -244,14 +227,44 @@
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
       <li>The health and education view compares levels, not changes, so nothing has to compound. Its index is the HDI without the income part: the geometric mean of the health and education scores, times 100. Each figure is compared with the average for countries in the same year and the same band of log income (0.25 wide, so incomes within about 28%), by year and band effects. Income is held equal this way rather than adjusted along a line, because health and schooling rise steeply with income in poor countries and flatten out in rich ones. It asks which models turned income into longer and better-educated lives, not which made countries richer. Reverse effects are possible here too: healthier, better-schooled people can also sustain a particular kind of government.</li>
-      <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers do not set the benchmark. By default major oil and gas exporters are left out, both as switchers and as comparisons (Algeria, Angola, Bahrain, Republic of the Congo, Equatorial Guinea, Gabon, Iran, Iraq, Kuwait, Libya, Nigeria, Oman, Qatar, Saudi Arabia, Sudan, Trinidad and Tobago, United Arab Emirates, Venezuela, Yemen): their income follows the oil price far more than any model, and many of them have state-dominated economies, so in an oil boom they made every market reform look bad. Growth studies often leave them out for the same reason (Mankiw, Romer and Weil 1992). The checkbox puts them back. Comparing with countries anywhere rather than in the same region changes some results a lot: market reforms in Africa and Latin America in the 1990s then look much worse, because they are compared with fast-growing Asian economies of similar income.</li>
+      <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers do not set the benchmark. By default major oil and gas exporters are left out, both as switchers and as comparisons (Algeria, Angola, Bahrain, Republic of the Congo, Equatorial Guinea, Gabon, Iran, Iraq, Kuwait, Libya, Nigeria, Oman, Qatar, Saudi Arabia, Sudan, Trinidad and Tobago, United Arab Emirates, Venezuela, Yemen): their income follows the oil price far more than any model, and many of them have state-dominated economies, so in an oil boom they made every market reform look bad. Growth studies often leave them out for the same reason (Mankiw, Romer and Weil 1992).</li>
       <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
       <li>The factor ranking regresses growth versus expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
-    <h3>What it does not say</h3>
+    <h3>How much the findings depend on the choices</h3>
+    <p>Several choices above were made after seeing early results: leaving out oil exporters, comparing switches within the same region, and comparing life expectancy and HDI gains within bands of starting level. Each fixed a comparison that was plainly unfair, but changing methods after seeing results can steer the answer, so this table shows what the alternatives give. Figures are for 1900–2025; * marks a 95% range that excludes zero.</p>
+    <div class="table-wrap"><table class="robust">
+      <thead><tr><th>Finding</th><th>Version</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="4">1. No model grew clearly faster (income, models clearly different from average)</td><td>Main: model of the year before</td><td>none</td></tr>
+        <tr><td>Model of the same year</td><td>none</td></tr>
+        <tr><td>Model five years before</td><td>none</td></tr>
+        <tr><td>1950 onwards only</td><td>colonies −0.4 points a year*</td></tr>
+        <tr><td rowspan="6">2a. Income 25 years after a switch to democracy</td><td>Main: same region, no oil exporters</td><td>+15% (−3 to +31)</td></tr>
+        <tr><td>Anywhere, no oil exporters</td><td>+13% (+3 to +25)*</td></tr>
+        <tr><td>Same region, with oil exporters</td><td>+6% (−8 to +23)</td></tr>
+        <tr><td>Anywhere, with oil exporters</td><td>−2% (−10 to +8)</td></tr>
+        <tr><td>Three settled years before the switch, not five</td><td>+12% (−3 to +28)</td></tr>
+        <tr><td>Comparison income within a factor of 1.5, not 2</td><td>+6% (−11 to +21)</td></tr>
+        <tr><td rowspan="6">2b. Income 10 years after leaving a market economy</td><td>Main: same region, no oil exporters</td><td>−6% (−13 to +2)</td></tr>
+        <tr><td>Anywhere, no oil exporters</td><td>−9% (−18 to −1)*</td></tr>
+        <tr><td>Same region, with oil exporters</td><td>−8% (−13 to −1)*</td></tr>
+        <tr><td>Anywhere, with oil exporters</td><td>−13% (−21 to −5)*</td></tr>
+        <tr><td>Three settled years before the switch, not five</td><td>−6% (−13 to 0)</td></tr>
+        <tr><td>Comparison income within a factor of 1.5, not 2</td><td>−7% (−15 to +2)</td></tr>
+        <tr><td rowspan="5">3. Life expectancy for a given income: market democracies / mixed-economy autocracies / state-run autocracies (years)</td><td>Main: income bands about 28% wide, model of the past 20 years</td><td>+1.4* / −1.3* / +2.4*</td></tr>
+        <tr><td>Income bands twice as wide</td><td>+1.5* / −1.3* / +2.4*</td></tr>
+        <tr><td>Model of the past 10 years</td><td>+1.3* / −1.4* / +2.6*</td></tr>
+        <tr><td>1950 onwards only</td><td>+1.2* / −1.4* / +2.5*</td></tr>
+        <tr><td>Oil exporters left out</td><td>+0.5* / −0.6 / +3.0*</td></tr>
+      </tbody>
+    </table></div>
+    <p>In short: finding 1 holds in every version. In finding 2, democracy is followed by higher income in most versions but clearly so in only one, while leaving a market economy is followed by lower income in every version and clearly so in half. In finding 3, market democracies and state-run autocracies are above the comparison in every version; the low figure for mixed-economy autocracies comes mostly from oil states, whose income buys less health than its size suggests.</p>
+    <h3>Limits</h3>
     <ul>
-      <li>Life expectancy and inequality move with income itself; the adjusted growth measure takes starting income out, but not everything that goes with it.</li>
-      <li>These are associations, not causes. Countries choose their models for reasons that also affect growth, and wars, oil, commodity cycles and pandemics are not taken out.</li>
+      <li>These are associations from history, not causes. Countries choose and change their models for reasons that also affect how they do: crises, wars, booms, foreign pressure. No method here removes that.</li>
+      <li>The HDI is capped and changes slowly, so gains in it say little about countries near the top, and year-to-year credit to a model is weak.</li>
+      <li>Life expectancy and inequality move with income itself; adjusting for starting income takes out some, not all, of that.</li>
       <li>The countries are chosen by a rule, not by hand (see "Which countries" above), so successes and failures of every kind are in. The rule still leaves out countries with no long income series: most of the former Soviet Union, Czechoslovakia and Yugoslavia's successors where Maddison starts only around 1990, and North Korea and Somalia. Before 1950 the sample is much smaller and leans towards Europe and the Americas, because most countries have income figures only from 1950. Early figures for Africa and Asia are partly reconstructions with wide margins of error.</li>
       <li>Cut-offs between models are a choice. Moving them moves country-years from one group to another. The code is open so other cut-offs can be tried.</li>
       <li>Early income figures are thin for some countries: Maddison has only two years for Vietnam and fourteen for China between 1900 and 1950, and none for Singapore in the 1940s. Those years simply drop out.</li>

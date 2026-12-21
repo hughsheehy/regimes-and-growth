@@ -31,7 +31,7 @@
         : `Poorer countries did not automatically catch up here: in the same year, richer countries grew slightly faster, so the expected figure is a little higher for a richer country. A country twice as rich as the typical one is expected to grow about ${fmt2(b * Math.LN2)} points a year faster.`,
       example: (a) => `if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + a)}%</strong>, the figure is <strong>${signed(a)}</strong>. It is not a percentage of income or of the average.`,
       what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent).",
-      title: "How did income grow under each model?", faster: "faster or slower growth",
+      title: "Did any model grow faster?", faster: "faster or slower growth",
       note: "Income: GDP per person, adjusted for inflation and for price differences between countries (Maddison Project, 2011 international dollars).",
     },
     life: {
@@ -41,7 +41,7 @@
       catchUp: () => `Gains depend a lot on where a country starts: they are largest where lives are short and small where lives are already long, and not along a straight line. So each country is compared with countries whose life expectancy started in the same five-year band (for example 60 to 65) in the same years.`,
       example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
-      title: "How did life expectancy change under each model?", faster: "faster or slower gains in life expectancy",
+      title: "Did any model raise life expectancy faster?", faster: "faster or slower gains in life expectancy",
       note: "Life expectancy at birth, in years (Our World in Data). Before 1950 many countries have a figure only every five or ten years; gaps longer than five years are left out. Life expectancy is dropped from the factor list, since it would be compared with itself.",
     },
     hdi: {
@@ -51,7 +51,7 @@
       catchUp: () => `Gains rise and then fall with the starting level: they are fastest for countries between about 30 and 60, and slower at the bottom and near the top, where there is less room left to rise. So each country is compared with countries that started in the same ten-point band (for example 60 to 70) in the same years, rather than along a straight line.`,
       example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
-      title: "How did human development change under each model?", faster: "faster or slower gains in human development",
+      title: "Did any model raise human development faster?", faster: "faster or slower gains in human development",
       note: `A composite index<sup><a href="#hdi-note">*</a></sup>, 0 to 100, every five years: the geometric mean of three scores for health (life expectancy), education (years of schooling) and income (GDP per person). Unlike the "augmented" HDI it leaves out democracy on purpose, so democracies do not score higher by construction. It still contains income, so it overlaps with the income view. Nigeria and Ethiopia have no schooling series, so no HDI. Life expectancy is dropped from the factor list, since it is part of the index.`,
     },
   };
@@ -86,13 +86,10 @@
   d3.select("#lines-mode").on("change", function () { state.linesMode = this.value; renderLines(); });
   d3.select("#given-measure").on("change", function () { state.givenMeasure = this.value; renderGiven(); });
   d3.select("#switch-kind").on("change", function () { state.switchKind = this.value; renderSwitch(); });
-  d3.select("#switch-compare").on("change", function () { state.switchCompare = this.value; renderSwitch(); });
-  d3.select("#switch-oil").on("change", function () { state.switchOil = this.checked; renderSwitch(); });
   d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
-  d3.select("#measure").on("change", function () { state.measure = this.value; renderBars(); });
   d3.select("#compass-colour").on("change", function () { state.compassColour = this.value; renderCompass(); });
-  d3.select("#horizon").on("change", function () { state.horizon = this.value; recomputeFactors(); renderFactors(); renderIndicators(); });
-  d3.select("#within").on("change", function () { state.within = this.value === "1"; recomputeFactors(); renderFactors(); renderIndicators(); });
+  d3.select("#horizon").on("change", function () { state.horizon = this.value; recomputeFactors(); renderFactors(); });
+  d3.select("#within").on("change", function () { state.within = this.value === "1"; recomputeFactors(); renderFactors(); });
   d3.select("#sx").on("change", function () { state.sx = this.value; renderScatter(); });
   d3.select("#sy").on("change", function () { state.sy = this.value; renderScatter(); });
 
@@ -141,12 +138,14 @@
   legend("#legend-lines", usedKeys);
 
   // ---------- derived per-country figures ----------
-  let result = null, excessByCountry = new Map(), factors = null, givenLife = null;
+  let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), factors = null, givenLife = null;
   function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome }); }
   function recompute() {
     recomputeFactors();
     result = analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: state.outcome });
     givenLife = givenIncome(data, { from: state.from, to: state.to, measure: "life" });
+    incomeResult = state.outcome === "income" ? result : analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: "income" });
+    switches = { dem: switchEvents(data, { kind: "to_dem", from: state.from, to: state.to }), mkt: switchEvents(data, { kind: "from_market", from: state.from, to: state.to }) };
     const acc = new Map();
     result.obs.forEach((o, k) => {
       const a = acc.get(o.c) || { s: 0, n: 0 };
@@ -184,64 +183,58 @@
     aut_market: "autocracies with market economies", aut_mixed: "autocracies with mixed economies", aut_state: "autocracies with state-run economies",
     dep: "colonies and dependent territories",
   };
+  const clearCI = (ci) => ci[0] > 0 || ci[1] < 0;
+  const list = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1] : xs[0] || "");
+  const pct = (v) => `${signed(v)}%`;
+
+  // The three findings at the top. Always income for 1 and 2, life
+  // expectancy for 3, whatever the measure chosen in section 1.
   function renderLede() {
-    const rows = result.rows.filter((r) => r.n > 0);
-    const isClear = (r) => r.adjCI[0] > 0 || r.adjCI[1] < 0;
-    const clear = rows.filter(isClear);
-    // Which countries make up a model's years, largest first.
-    const mainCountries = (key, k) => {
-      const n = new Map();
-      result.obs.forEach((o) => { if (o.m === key) n.set(o.c, (n.get(o.c) || 0) + o.w); });
-      const names = [...n].sort((p, q) => q[1] - p[1]).slice(0, k).map(([c]) => data.countries[c].name);
-      return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
-    };
-    const said = clear.map((r) => {
-      const gap = `<strong>${O().gap(r.adj)}</strong> than expected`;
-      // the end of the range nearest zero; close to zero means the finding is fragile
-      const edge = Math.min(Math.abs(r.adjCI[0]), Math.abs(r.adjCI[1]));
-      const narrow = edge < 0.1 ? ", though only narrowly: its likely range comes close to zero" : "";
-      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries ${O().did} about ${gap} (mostly ${mainCountries("dep", 3)}, in the years they were not independent; any years after independence count under the new model)${narrow}`;
-      return `${PLURAL[r.key]} ${O().did} about ${gap}, in the years they had that model${narrow}`;
-    });
-    const lead = clear.length === 0
-      ? "no political or economic model stands out: every difference is small enough to be chance."
-      : `only ${clear.length === 1 ? "one thing stands out" : "a few things stand out"}: ${said.join(", and ")}. For every other model the difference is small enough to be chance.`;
-    // What countries got for their income: life expectancy against countries
-    // of similar income in the same year (the health and education section).
-    const gl = givenLife.rows.filter((r) => r.n > 0 && (r.adjCI[0] > 0 || r.adjCI[1] < 0)).sort((a, b) => b.adj - a.adj);
-    const yrs = (v) => `${fmt1(Math.abs(v))} years ${v > 0 ? "longer" : "less"}`;
-    const glList = gl.map((r) => `${yrs(r.adj)} in ${PLURAL[r.key]}`);
-    const given = gl.length
-      ? `<p class="lede-given">Where the models do differ is in what countries got for their income. Compared with countries of similar income in the same year, people lived about ${glList.length > 1 ? glList.slice(0, -1).join(", ") + " and " + glList[glList.length - 1] : glList[0]}. <a href="#given-card">Health and education for a given income</a> has the details, including schooling.</p>`
-      : "";
-    // Example uses the clearest finding, or else the largest gap.
-    const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
-    const list = rows.slice().sort((a, b) => b.adj - a.adj).map((r) =>
-      `<li class="${isClear(r) ? "clear" : "unclear"}"><i style="background:${r.color}"></i>${r.label}: <strong>${signed(r.adj)}</strong> <span class="range">(likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})</span></li>`).join("");
+    const inc = incomeResult.rows.filter((r) => r.n > 0);
+    const incClear = inc.filter((r) => clearCI(r.adjCI));
+    const f1 = incClear.length
+      ? `Only ${list(incClear.map((r) => `${PLURAL[r.key]} (${signed(r.adj)} points a year)`))} differed clearly from what was expected; every other model was within the range of chance.`
+      : "None differed clearly from what was expected for their era and starting income: every model's figure is within the range of chance.";
+    const at = (r, h) => r.series.find((p) => p.h === h);
+    const d25 = at(switches.dem, 25), m10 = at(switches.mkt, 10);
+    const rp = (v) => `${Math.round(Math.abs(v))}% ${v >= 0 ? "richer" : "poorer"}`;
+    const pc0 = (v) => { const r = Math.round(v); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r) + "%"; };
+    const rng = (p) => `likely between ${pc0(p.lo)} and ${pc0(p.hi)}`;
+    const parts = [];
+    if (d25) parts.push(`Countries that became democracies were about ${rp(d25.v)} 25 years later than similar countries in the same region that did not switch (${rng(d25)})`);
+    if (m10) parts.push(`those that left a market economy were about ${rp(m10.v)} ten years later (${rng(m10)})`);
+    const nClear = [d25, m10].filter((p) => p && clearCI([p.lo, p.hi])).length;
+    const f2 = parts.join(", and ") + ". " + (nClear === 0 ? "Both point the way you might expect, but neither is clear of chance." : nClear === 1 ? "Only one of these is clear of chance." : "Both are clear of chance.");
+    const gl = givenLife.rows.filter((r) => r.n > 0 && clearCI(r.adjCI)).sort((a, b) => b.adj - a.adj);
+    const f3 = gl.length
+      ? `For the same income in the same year, people lived about ${list(gl.map((r) => `${fmt1(Math.abs(r.adj))} years ${r.adj > 0 ? "longer" : "less"} in ${PLURAL[r.key]}`))}.`
+      : "No model clearly differed in life expectancy for a given income.";
     d3.select("#lede").html(
-      `From ${state.from} to ${state.to}, once you allow for the period and ${O().levelEach}, ${lead}` + given +
-      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each figure compares a country's actual ${O().noun} with its <em>expected</em> ${O().noun}, in ${O().unit}.` +
-      `<ul><li><strong>Expected ${O().noun}</strong> is the average ${O().noun} of the countries in this data in the same ${O().period}, adjusted for ${O().levelThe}. ` +
-      `${O().catchUp(result.beta)} ` +
-      `Because it is tied to the ${O().period}, a depression, a world war or a pandemic lowers every country's expected figure and a boom raises it.</li>` +
-      `<li><strong>Example:</strong> ${O().example(ex.adj)}</li></ul></div>` +
-      `<p class="list-head">Difference from expected ${O().noun}, in ${O().unit}:</p>` +
-      `<ul class="lede-list">${list}</ul>` +
-      `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across ${data.countries.length} countries, not proof of cause.</span>`);
+      `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
+      `<li><strong>No model grew clearly faster.</strong> ${f1} <a href="#growth-card">Details</a></li>` +
+      `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
+      `<li><strong>Where they differ is what income bought.</strong> ${f3} <a href="#given-card">Details</a></li></ol>` +
+      `<p class="caveat">All three are associations from history: countries do not pick their model at random. A table in the <a href="#method">method notes</a> shows how much each finding depends on the method.</p>`);
+  }
+
+  // Section 1: the answer for the chosen measure, and how to read it.
+  function renderHowTo() {
+    const rows = result.rows.filter((r) => r.n > 0);
+    const clear = rows.filter((r) => clearCI(r.adjCI));
+    const said = clear.map((r) => `${PLURAL[r.key]} ${O().did} about <strong>${O().gap(r.adj)}</strong> than expected`);
+    const lead = clear.length === 0
+      ? `no model differs clearly from expected ${O().noun}.`
+      : `${list(said)}; no other model differs clearly from expected ${O().noun}.`;
+    const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
+    d3.select("#how-to-read-box").html(
+      `<p class="answer">${state.from}–${state.to}: ${lead}</p>` +
+      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each bar compares actual ${O().noun} with <em>expected</em> ${O().noun}, in ${O().unit}. ` +
+      `Expected ${O().noun} is the average for the countries in this data in the same ${O().period}, adjusted for ${O().levelThe}. ${O().catchUp(result.beta)} ` +
+      `<strong>Example:</strong> ${O().example(ex.adj)}</div>`);
   }
 
   // ---------- factor indicators and ranking ----------
   const sure = (f) => f.ci[0] > 0 || f.ci[1] < 0;
-  function renderIndicators() {
-    const ok = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
-    const pos = ok[0], neg = ok[ok.length - 1];
-    const chip = (f, k) => `<span class="chip ${sure(f) ? (f.b > 0 ? "pos" : "neg") : ""}"><span class="k">${k}</span>${f.label} <b>${signed(f.b)} ${O().u}</b>${sure(f) ? "" : " (range includes zero)"}</span>`;
-    const clear = ok.filter(sure);
-    d3.select("#indicators").html(
-      chip(pos, "Most positive:") + chip(neg, "Most negative:") +
-      `<span class="chip"><span class="k">Clearly different from zero:</span>${clear.length ? clear.map((f) => f.label[0].toLowerCase() + f.label.slice(1)).join(", ") : "none"}</span>` +
-      `<span class="chip"><span class="k">Compared</span>${state.within ? "each country with itself" : "across countries"}, ${state.horizon === "decade" ? "ten-year periods" : "single years"} · <a href="#factors-card">details</a></span>`);
-  }
   function renderFactors() {
     const rows = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
     const W = 960, rowH = 40, m = { t: 10, r: 80, b: 30, l: 320 };
@@ -499,8 +492,6 @@
     d3.select("#bars-what").text(O().what);
     d3.select("#bars-noun").text("expected " + O().noun);
     d3.select("#bars-level").text(O().levelThe);
-    d3.select("#measure option[value=adj]").text(`${O().short} versus expected, adjusted for the ${O().period} and starting level (${O().unit})`);
-    d3.select("#measure option[value=raw]").text(`Average ${O().noun}, unadjusted (${O().rawUnit})`);
     d3.select("#bars-note").text(
       `${O().short} from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. ` +
       (state.outcome === "income"
@@ -544,7 +535,7 @@
 
   // ---------- before and after a switch ----------
   function renderSwitch() {
-    const r = switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to, sameRegion: state.switchCompare === "region", dropOil: state.switchOil });
+    const r = switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to });
     const S = SWITCHES[state.switchKind];
     const W = 960, H = 380, m = { t: 16, r: 30, b: 40, l: 56 };
     const svg = d3.select("#switch").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
@@ -579,9 +570,7 @@
       `${r.events.length} switches ${S.label} in ${r.countries} countries, ${state.from}–${state.to}. Income compared with the year before the switch: ` +
       [say(10), say(25)].filter(Boolean).join("; ") + ". " +
       (at(25) && at(25).n < 25 ? `Only ${at(25).n} switches can be followed for 25 years, so the later part of the line rests on few countries. ` : "") +
-      "Switches are not random: countries often change model in a crisis, a war or a boom, and those circumstances, not the new model, can explain what follows." +
-      (state.switchCompare === "any" ? " Compared with countries anywhere, most market reforms (1990s Africa and Latin America) are set against East Asian economies of similar income that kept large state sectors and boomed (China, Vietnam, Laos), which is a comparison of regions as much as of models." : "") +
-      (state.switchOil ? "" : " With oil exporters included, oil booms in state-dominated oil economies set much of the benchmark."));
+      "");
     d3.select("#switch-list").text(r.events.map((e) => `${e.name} ${e.year}`).join(", "));
   }
 
@@ -750,7 +739,7 @@
   function renderAll(heavy) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
-    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+    renderLede(); renderHowTo(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable();
   }
   recompute();
   renderAll(false);

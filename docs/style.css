@@ -84,3 +84,13 @@ tbody tr { cursor: pointer; }
 #country-search { margin-left: 0.5rem; padding: 3px 8px; font: inherit; font-size: 0.88rem; }
 
 .lede-given { margin: 0.7rem 0 0; }
+
+.num { display: inline-block; min-width: 1.6em; height: 1.6em; line-height: 1.6em; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.85em; margin-right: 0.3em; }
+details.more { margin: 20px 0; }
+details.more > summary { cursor: pointer; font-weight: 600; padding: 12px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+table.robust td { vertical-align: top; }
+.findings { margin: 0.6rem 0; padding-left: 1.2rem; }
+.findings li { margin: 0.5rem 0; }
+.lede .caveat { color: var(--muted); font-size: 0.92rem; }
+
+.answer { font-size: 1.02rem; margin: 0.4rem 0 0.6rem; }

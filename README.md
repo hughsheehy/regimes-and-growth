@@ -39,6 +39,22 @@ public data and changes how it is done:
 - **Actual income in the curves,** in 2011 dollars, with the multiple of the
   first year, life expectancy and the HDI as alternatives.
 
+## What the page says
+
+The page leads with three findings, each with one chart and fixed methods:
+
+1. No political or economic model grew clearly faster, once the era and
+   starting income are allowed for.
+2. Before and after a switch of model, the signs are weak: becoming a
+   democracy is followed by higher income and leaving a market economy by
+   lower income, but neither is clear of chance in the main version.
+3. Models differ in what income bought: for the same income, people lived
+   longer in market democracies and in state-run autocracies.
+
+A table in the method notes shows how each finding changes under the
+alternative choices that were tried. Further charts are in a collapsed
+"More charts" section.
+
 ## Data
 
 | What | Source | Licence |

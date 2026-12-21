@@ -16,6 +16,7 @@
     { key: "aut_state", label: "Autocracy, state-run economy", color: "#9b1c31" },
     { key: "dep", label: "Colony or dependent territory", color: "#8f8577" },
   ];
+  const OIL = new Set(["SAU", "KWT", "QAT", "ARE", "BHR", "OMN", "IRQ", "IRN", "LBY", "DZA", "NGA", "AGO", "GNQ", "GAB", "COG", "VEN", "TTO", "YEM", "SDN"]);
   const MODEL_BY_KEY = Object.fromEntries(MODELS.map((m) => [m.key, m]));
 
   function economy(stown) {
@@ -303,15 +304,16 @@
     return Object.entries(n).sort((p, q) => q[1] - p[1])[0][0];
   }
   function givenIncome(data, opts) {
-    const { from, to, measure = "hedu", reps = 400, seed = 9 } = opts;
+    const { from, to, measure = "hedu", reps = 400, seed = 9, bandWidth = 0.25, span = 20, dropOil = false } = opts;
     const G = GIVEN[measure], y0 = data.years[0];
     const obs = [];
     data.countries.forEach((c, ci) => {
+      if (dropOil && OIL.has(c.iso)) return;
       for (let y = Math.ceil(from / 5) * 5; y <= to; y += 5) {
         const i = y - y0, v = G.get(c, i), inc = c.gdppc[i];
         if (v == null || inc == null) continue;
-        const m = mainModel(c, i);
-        if (m) obs.push({ c: ci, year: y, g: v, band: Math.floor(Math.log(inc) / 0.25), lny: Math.log(inc), m, w: 1 });
+        const m = mainModel(c, i, span);
+        if (m) obs.push({ c: ci, year: y, g: v, band: Math.floor(Math.log(inc) / bandWidth), lny: Math.log(inc), m, w: 1 });
       }
     });
     const res = residualsBanded(obs);
@@ -340,7 +342,6 @@
   // Major oil and gas exporters: their income follows the oil price far more
   // than any model, so they are left out of the before-and-after comparisons
   // (as growth studies such as Mankiw, Romer and Weil 1992 leave them out).
-  const OIL = new Set(["SAU", "KWT", "QAT", "ARE", "BHR", "OMN", "IRQ", "IRN", "LBY", "DZA", "NGA", "AGO", "GNQ", "GAB", "COG", "VEN", "TTO", "YEM", "SDN"]);
   // Each kind of switch: which side of the line a country-year is on.
   // null = not classifiable (no V-Dem figure, or not independent).
   const SWITCHES = {
