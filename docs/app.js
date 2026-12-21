@@ -212,9 +212,10 @@
     const rng = (p) => `likely between ${pc0(p.lo)} and ${pc0(p.hi)}`;
     const parts = [];
     if (d25) parts.push(`Countries that became democracies were about ${rp(d25.v)} 25 years later than similar countries in the same region that did not switch (${rng(d25)})`);
-    if (m10) parts.push(`those that left a market economy were about ${rp(m10.v)} ten years later (${rng(m10)})`);
+    const nState = switches.mkt.events.filter((e) => e.went === "state").length;
+    if (m10) parts.push(`those that moved from a market economy to a mixed one (${switches.mkt.events.length - nState} of the ${switches.mkt.events.length} moves away from a market economy; only ${nState} went to a state-run economy, too few to measure) were about ${rp(m10.v)} ten years later (${rng(m10)})`);
     const nClear = [d25, m10].filter((p) => p && clearCI([p.lo, p.hi])).length;
-    const f2 = parts.join(", and ") + ". " + (nClear === 0 ? "Both point the way you might expect, but neither is clear of chance." : nClear === 1 ? "Only one of these is clear of chance." : "Both are clear of chance.");
+    const f2 = parts.join(", and ") + ". " + (nClear === 0 ? "Neither is clear of chance." : nClear === 1 ? "Only one of these is clear of chance." : "Both are clear of chance.");
     const gl = givenLife.rows.filter((r) => r.n > 0 && clearCI(r.adjCI)).sort((a, b) => b.adj - a.adj);
     const f3 = gl.length
       ? `For the same income in the same year, people lived about ${list(gl.map((r) => `${fmt1(Math.abs(r.adj))} years ${r.adj > 0 ? "longer" : "less"} in ${PLURAL[r.key]}`))}.`
@@ -578,8 +579,8 @@
       `${r.events.length} switches ${S.label} in ${r.countries} countries, ${state.from}–${state.to}. Income compared with the year before the switch: ` +
       [say(10), say(25)].filter(Boolean).join("; ") + ". " +
       (at(25) && at(25).n < 25 ? `Only ${at(25).n} switches can be followed for 25 years, so the later part of the line rests on few countries. ` : "") +
-      "");
-    d3.select("#switch-list").text(r.events.map((e) => `${e.name} ${e.year}`).join(", "));
+      (state.switchKind === "from_market" ? (() => { const st = r.events.filter((e) => e.went === "state"); return `Almost all of these moves were to a mixed economy, which is still largely a market one; only ${st.length} went to a state-run economy within five years (${st.map((e) => `${e.name} ${e.year}`).join(", ")}, marked * below), too few to show on their own. Some moves are small changes in V-Dem's score that cross the line (Croatia in 2025, for example), while others are real nationalizations (the United Kingdom in 1946).`; })() : ""));
+    d3.select("#switch-list").text(r.events.map((e) => `${e.name} ${e.year}${e.went === "state" && state.switchKind === "from_market" ? "*" : ""}`).join(", "));
   }
 
   // ---------- compass ----------

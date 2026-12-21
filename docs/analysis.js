@@ -380,7 +380,7 @@
   // the comparison countries: those on the old side in t-1 that did not
   // cross at any point from t to t+h.
   function switchEvents(data, opts) {
-    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true, dropOil = true } = opts;
+    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true, dropOil = true, dest = null } = opts;
     const S = SWITCHES[kind];
     const y0 = data.years[0], n = data.years.length;
     const C = data.countries;
@@ -422,7 +422,13 @@
           // among the comparison countries do not set the benchmark
           if (diffs.length >= 3) path[h] = 100 * ((lny[ci][j] - lny[ci][i - 1]) - quantile(diffs.sort((p, q) => p - q), 0.5));
         }
-        events.push({ c: ci, iso: c.iso, name: c.name, year: yr, path });
+        // where a move away from a market economy went: state-run if state
+        // ownership fell below the state-run line within five years, else mixed
+        let lowest = Infinity;
+        for (let k = i; k <= Math.min(i + 5, n - 1); k++) if (c.stown[k] != null) lowest = Math.min(lowest, c.stown[k]);
+        const went = lowest < STATE_RUN_BELOW ? "state" : "mixed";
+        if (dest && went !== dest) continue;
+        events.push({ c: ci, iso: c.iso, name: c.name, year: yr, path, went });
       }
     });
     const hs = [];
