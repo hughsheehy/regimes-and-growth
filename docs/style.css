@@ -71,3 +71,4 @@ tbody tr { cursor: pointer; }
 .list-head { font-size: 0.88rem; color: var(--muted); margin: 10px 0 0; }
 .how-to-read ul { margin: 6px 0 0; padding-left: 18px; }
 .how-to-read li { margin: 4px 0; }
+.small-multiples.levels { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }

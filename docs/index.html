@@ -84,6 +84,19 @@
     <p class="note" id="factors-note"></p>
   </section>
 
+  <section class="card" id="levels-card">
+    <h2>What goes with being rich, rather than growing fast?</h2>
+    <p class="note">The same factors, compared with income per person itself instead of its growth. Each dot is a country in the chosen year; the vertical axis is income (log scale). The figure above each chart is the correlation across all countries with data that year (from −1 to 1). These links are much stronger than the links with growth: institutions and health change slowly, so they show up in where countries have ended up rather than in any one decade's growth. They do not say which way the cause runs: richer countries can also afford cleaner government and better healthcare. Where a series is not published every year (Fraser before 2000, life expectancy and the top 1% share before 1950), each country's latest figure from up to four years earlier is used; hover over a dot to see its year.</p>
+    <div class="row">
+      <label class="grow">Year <input type="range" id="lyear" min="1900" max="2022" value="2019"> <strong id="lyear-label">2019</strong></label>
+    </div>
+    <div id="levels" class="small-multiples levels"></div>
+    <h3>How strong each link has been over time</h3>
+    <p class="note">Correlation between each factor and income level, year by year, across the countries with data (at least ten). Corruption is negative because more corruption goes with lower income.</p>
+    <div class="legend" id="legend-levels"></div>
+    <div id="levels-time" class="chart"></div>
+  </section>
+
   <section class="card">
     <h2>The map of models, year by year</h2>
     <p class="note">Up: more democratic (V-Dem liberal democracy index). Right: less state ownership of the economy (V-Dem, 0 = the state owns almost everything, 4 = very little). The dashed lines are the cut-offs between state-run, mixed and market economies. Dot size is income per person.</p>

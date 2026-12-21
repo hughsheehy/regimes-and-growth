@@ -204,6 +204,93 @@
       `r is the plain correlation with growth versus expected. Even the largest values here mean a factor accounts for only a few percent of the differences in growth${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
   }
 
+  // ---------- income levels ----------
+  const LEVEL = [
+    { key: "corr", label: "Corruption (0–100)", color: "#c2412d", f: (v) => 100 * v },
+    { key: "life", label: "Life expectancy (years)", color: "#2f9e72" },
+    { key: "efw", label: "Economic freedom, Fraser (0–10)", color: "#d99a1e", alt: "efw_hist" },
+    { key: "libdem", label: "Liberal democracy (0–1)", color: "#2b6cb0" },
+    { key: "stown", label: "Private ownership (0 state – 4 private)", color: "#7a5cc2" },
+    { key: "top1", label: "Top 1% share of income (%)", color: "#8f8577" },
+  ];
+  state.lyear = 2019;
+  // Latest figure in the year or up to four years before (sparse series are not every year).
+  function levelValue(c, L, y) {
+    for (let yy = y; yy >= y - 4; yy--) {
+      const i = idx(yy); if (i < 0) break;
+      let v = c[L.key][i];
+      if (v == null && L.alt) v = c[L.alt][i];
+      if (v != null) return { v: L.f ? L.f(v) : v, year: yy };
+    }
+    return null;
+  }
+  function levelPoints(L, y) {
+    const i = idx(y);
+    return data.countries.map((c) => {
+      const inc = c.gdppc[i], lv = levelValue(c, L, y);
+      return inc != null && lv ? { c, x: lv.v, from: lv.year, inc } : null;
+    }).filter(Boolean);
+  }
+  d3.select("#lyear").on("input", function () { state.lyear = +this.value; renderLevels(); });
+  d3.select("#legend-levels").selectAll("span").data(LEVEL).join("span").html((L) => `<i style="background:${L.color}"></i>${L.label}`);
+
+  function renderLevels() {
+    d3.select("#lyear-label").text(state.lyear);
+    const W = 300, H = 210, m = { t: 8, r: 10, b: 30, l: 44 };
+    const cells = d3.select("#levels").selectAll("div.sm").data(LEVEL, (L) => L.key).join("div").attr("class", "sm");
+    cells.selectAll("*").remove();
+    cells.each(function (L) {
+      const pts = levelPoints(L, state.lyear);
+      const head = d3.select(this).append("div").attr("class", "sm-title");
+      if (pts.length < 5) { head.text(`${L.label}: too few countries with data in ${state.lyear}`); return; }
+      const r = pearson(pts.map((p) => p.x), pts.map((p) => Math.log(p.inc)));
+      head.html(`${L.label} <span style="font-weight:400">· r = <strong>${fmt2(r)}</strong> (${pts.length} countries)</span>`);
+      const x = d3.scaleLinear().domain(d3.extent(pts, (p) => p.x)).nice().range([m.l, W - m.r]);
+      const y = d3.scaleLog().domain(d3.extent(pts, (p) => p.inc)).nice().range([H - m.b, m.t]);
+      const svg = d3.select(this).append("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%");
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickSize(3));
+      svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4, "~s").tickSize(3));
+      // least-squares line on log income
+      const mx = d3.mean(pts, (p) => p.x), my = d3.mean(pts, (p) => Math.log(p.inc));
+      const b = d3.sum(pts, (p) => (p.x - mx) * (Math.log(p.inc) - my)) / d3.sum(pts, (p) => (p.x - mx) ** 2);
+      const [x0, x1] = x.domain();
+      svg.append("line").attr("x1", x(x0)).attr("x2", x(x1)).attr("y1", y(Math.exp(my + b * (x0 - mx)))).attr("y2", y(Math.exp(my + b * (x1 - mx))))
+        .attr("stroke", L.color).attr("stroke-dasharray", "4 3").attr("opacity", 0.8);
+      svg.selectAll("circle").data(pts).join("circle").attr("cx", (p) => x(p.x)).attr("cy", (p) => y(p.inc)).attr("r", 3.6)
+        .attr("fill", (p) => { const mm = classify(p.c, idx(state.lyear)); return mm ? MODEL_BY_KEY[mm].color : "#bbb"; })
+        .attr("class", (p) => (state.highlight && state.highlight !== p.c.iso ? "dim" : null))
+        .attr("stroke", (p) => (state.highlight === p.c.iso ? "currentColor" : "none")).style("cursor", "pointer")
+        .on("click", (ev, p) => toggleHighlight(p.c.iso))
+        .on("mousemove", (ev, p) => showTip(ev, `<strong>${p.c.name}, ${state.lyear}</strong><br>${L.label}: ${fmt1(p.x)}${p.from !== state.lyear ? ` (figure from ${p.from})` : ""}<br>Income $${fmtInt(p.inc)}`))
+        .on("mouseleave", hideTip);
+    });
+
+    // correlation over time
+    const W2 = 960, H2 = 300, m2 = { t: 10, r: 20, b: 28, l: 44 };
+    const series = LEVEL.map((L) => ({
+      L, pts: d3.range(1900, LAST_INCOME + 1).map((yy) => {
+        const pts = levelPoints(L, yy);
+        return pts.length >= 10 ? { yy, r: pearson(pts.map((p) => p.x), pts.map((p) => Math.log(p.inc))) } : null;
+      }),
+    }));
+    const x = d3.scaleLinear().domain([1900, LAST_INCOME]).range([m2.l, W2 - m2.r]);
+    const y = d3.scaleLinear().domain([-1, 1]).range([H2 - m2.b, m2.t]);
+    const svg = d3.select("#levels-time").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W2} ${H2}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m2.l},0)`).call(d3.axisLeft(y).ticks(8).tickSize(-(W2 - m2.l - m2.r)));
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H2 - m2.b})`).call(d3.axisBottom(x).tickFormat(d3.format("d")).ticks(12));
+    svg.append("line").attr("x1", m2.l).attr("x2", W2 - m2.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "currentColor").attr("opacity", 0.4);
+    svg.append("line").attr("x1", x(state.lyear)).attr("x2", x(state.lyear)).attr("y1", m2.t).attr("y2", H2 - m2.b).attr("stroke", "currentColor").attr("stroke-dasharray", "3 3").attr("opacity", 0.5);
+    const line = d3.line().defined((p) => p).x((p) => x(p.yy)).y((p) => y(p.r));
+    svg.selectAll("path.lv").data(series).join("path").attr("class", "lv").attr("d", (s) => line(s.pts))
+      .attr("fill", "none").attr("stroke", (s) => s.L.color).attr("stroke-width", 2);
+    svg.on("mousemove", (ev) => {
+      const yy = Math.round(x.invert(d3.pointer(ev)[0]));
+      if (yy < 1900 || yy > LAST_INCOME) return hideTip();
+      showTip(ev, `<strong>${yy}</strong><br>` + series.map((s) => { const p = s.pts[yy - 1900]; return `<span style="color:${s.L.color}">■</span> ${s.L.label}: ${p ? fmt2(p.r) : "–"}`; }).join("<br>"));
+    }).on("mouseleave", hideTip);
+  }
+
   // ---------- lines ----------
   function renderLines() {
     const W = 960, H = 460, m = { t: 12, r: 150, b: 28, l: 46 };
@@ -472,7 +559,7 @@
 
   function renderAll(heavy) {
     if (heavy) recompute();
-    renderLede(); renderIndicators(); renderFactors(); renderLines(); renderBars(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderCompass(); renderScatter(); renderFraser(); renderTable();
   }
   recompute();
   renderAll(false);
