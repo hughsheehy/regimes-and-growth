@@ -133,7 +133,18 @@
     const rows = result.rows.filter((r) => r.n > 0);
     const isClear = (r) => r.adjCI[0] > 0 || r.adjCI[1] < 0;
     const clear = rows.filter(isClear);
-    const said = clear.map((r) => `${PLURAL[r.key]} grew about <strong>${fmt1(Math.abs(r.adj))} points a year ${r.adj > 0 ? "faster" : "slower"}</strong> than expected`);
+    // Which countries make up a model's years, largest first.
+    const mainCountries = (key, k) => {
+      const n = new Map();
+      result.obs.forEach((o) => { if (o.m === key) n.set(o.c, (n.get(o.c) || 0) + 1); });
+      const names = [...n].sort((p, q) => q[1] - p[1]).slice(0, k).map(([c]) => data.countries[c].name);
+      return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+    };
+    const said = clear.map((r) => {
+      const gap = `<strong>${fmt1(Math.abs(r.adj))} points a year ${r.adj > 0 ? "faster" : "slower"}</strong> than expected`;
+      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries grew about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)`;
+      return `${PLURAL[r.key]} grew about ${gap}, in the years they had that model`;
+    });
     const lead = clear.length === 0
       ? "no political or economic model stands out: every difference is small enough to be chance."
       : `only ${clear.length === 1 ? "one thing stands out" : "a few things stand out"}: ${said.join(", and ")}. For every other model the difference is small enough to be chance.`;
