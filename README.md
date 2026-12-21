@@ -29,6 +29,13 @@ public data and changes how it is done:
   and Latin America, for 49 in all, along with life expectancy, the top 1% income share, and a
   ranking of which factors go with growth, across countries or within each
   country over time.
+- **Three outcomes to explain:** growth of income per person, gains in life
+  expectancy, and gains in a historical human development index. The index
+  follows Prados de la Escosura's formula (health, education and income) but
+  leaves out his democracy component, which would make the comparison of
+  regimes circular.
+- **Actual income in the curves,** in 2011 dollars, with the multiple of the
+  first year, life expectancy and the HDI as alternatives.
 
 ## Data
 
@@ -38,6 +45,7 @@ public data and changes how it is done:
 | Regime, liberal democracy, state ownership, corruption, independence | [V-Dem v16](https://v-dem.net/data/the-v-dem-dataset/), Coppedge et al. (2026) | CC BY-SA 4.0 |
 | Economic freedom | [Economic Freedom of the World 2026](https://efotw.org/dataset/), Gwartney, Lawson, Murphy and Mitchell, Fraser Institute | free, with citation |
 | Life expectancy | Riley (2005), Zijdeman et al. (2015), HMD, UN WPP 2024, via [Our World in Data](https://ourworldindata.org/grapher/life-expectancy) | CC BY 4.0 |
+| Years of schooling (for the HDI) | Barro and Lee (2015), Lee and Lee (2016), via [Our World in Data](https://ourworldindata.org/grapher/mean-years-of-schooling-long-run) | CC BY 4.0 |
 | Top 1% pre-tax income share | [World Inequality Database](https://wid.world/), via [Our World in Data](https://ourworldindata.org/grapher/income-share-top-1-before-tax-wid) | CC BY 4.0 |
 
 The raw files are not in the repository. To rebuild `docs/data.json`:

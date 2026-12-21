@@ -13,10 +13,47 @@
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
     sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false, horizon: "year",
+    outcome: "income", linesMode: "level",
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
   const signed = (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt1(Math.abs(r)); };
+  // Wording for each outcome the page can explain. Rates: income in percentage
+  // points a year; life expectancy in years gained per decade; HDI (0-100) in
+  // points gained per decade.
+  const OUT = {
+    income: {
+      noun: "growth", short: "Growth", did: "grew", period: "year", unit: "points a year", u: "pt", rawUnit: "% a year", raw: (v) => fmt1(v) + "%",
+      gap: (v) => `${fmt1(Math.abs(v))} points a year ${v > 0 ? "faster" : "slower"}`,
+      levelEach: "how rich each country already was", levelThe: "how rich the country already was",
+      catchUp: (b) => `Poorer countries usually grow faster as they catch up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: here, a country twice as rich as the typical one is expected to grow about ${fmt2(-b * Math.LN2)} points a year slower.`,
+      example: (a) => `if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + a)}%</strong>, the figure is <strong>${signed(a)}</strong>. It is not a percentage of income or of the average.`,
+      what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent).",
+      title: "How did income grow under each model?", faster: "faster or slower growth",
+      note: "Income: GDP per person, adjusted for inflation and for price differences between countries (Maddison Project, 2011 international dollars).",
+    },
+    life: {
+      noun: "gain in life expectancy", short: "Life expectancy gain", did: "gained", period: "period", unit: "years of life expectancy per decade", u: "yr/decade", rawUnit: "years per decade", raw: (v) => fmt1(v) + " yr",
+      gap: (v) => `${fmt1(Math.abs(v))} years of life expectancy per decade ${v > 0 ? "more" : "less"}`,
+      levelEach: "how long people already lived in each country", levelThe: "how long people already lived there",
+      catchUp: (b) => `Countries where lives are short usually gain faster, so the expected gain is higher where life expectancy starts below the typical country's: here, starting with 10 more years of life expectancy means an expected gain about ${fmt1(-b * 10)} years per decade smaller.`,
+      example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
+      what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
+      title: "How did life expectancy change under each model?", faster: "faster or slower gains in life expectancy",
+      note: "Life expectancy at birth, in years (Our World in Data). Before 1950 many countries have a figure only every five or ten years; gaps longer than five years are left out. Life expectancy is dropped from the factor list, since it would be compared with itself.",
+    },
+    hdi: {
+      noun: "gain in human development", short: "HDI gain", did: "gained", period: "period", unit: "HDI points per decade", u: "pt/decade", rawUnit: "HDI points per decade", raw: (v) => fmt1(v),
+      gap: (v) => `${fmt1(Math.abs(v))} HDI points per decade ${v > 0 ? "more" : "less"}`,
+      levelEach: "how developed each country already was", levelThe: "how developed the country already was",
+      catchUp: (b) => `Less developed countries usually gain faster, so the expected gain is higher for a country below the typical one: here, starting 10 HDI points higher means an expected gain about ${fmt1(-b * 0.1)} points per decade smaller.`,
+      example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
+      what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
+      title: "How did human development change under each model?", faster: "faster or slower gains in human development",
+      note: `A composite index<sup><a href="#hdi-note">*</a></sup>, 0 to 100, every five years: the geometric mean of three scores for health (life expectancy), education (years of schooling) and income (GDP per person). Unlike the "augmented" HDI it leaves out democracy on purpose, so democracies do not score higher by construction. It still contains income, so it overlaps with the income view. Nigeria and Ethiopia have no schooling series, so no HDI. Life expectancy is dropped from the factor list, since it is part of the index.`,
+    },
+  };
+  const O = () => OUT[state.outcome];
   const corrScale = d3.scaleSequential(d3.interpolateRdYlGn).domain([1, 0]);
   const tip = document.getElementById("tip");
 
@@ -43,6 +80,8 @@
   fromSel.property("value", state.from); toSel.property("value", state.to);
   fromSel.on("change", function () { state.from = +this.value; if (state.to <= state.from) { state.to = LAST_INCOME; toSel.property("value", state.to); } renderAll(true); });
   toSel.on("change", function () { state.to = +this.value; if (state.to <= state.from) { state.from = 1900; fromSel.property("value", 1900); } renderAll(true); });
+  d3.select("#outcome").on("change", function () { state.outcome = this.value; renderAll(true); });
+  d3.select("#lines-mode").on("change", function () { state.linesMode = this.value; renderLines(); });
   d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
   d3.select("#measure").on("change", function () { state.measure = this.value; renderBars(); });
   d3.select("#compass-colour").on("change", function () { state.compassColour = this.value; renderCompass(); });
@@ -89,14 +128,14 @@
 
   // ---------- derived per-country figures ----------
   let result = null, excessByCountry = new Map(), factors = null;
-  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon }); }
+  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome }); }
   function recompute() {
     recomputeFactors();
-    result = analyse(data, { from: state.from, to: state.to, lag: state.lag });
+    result = analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: state.outcome });
     const acc = new Map();
     result.obs.forEach((o, k) => {
       const a = acc.get(o.c) || { s: 0, n: 0 };
-      a.s += result.residual[k]; a.n++; acc.set(o.c, a);
+      a.s += o.w * result.residual[k]; a.n += o.w; acc.set(o.c, a);
     });
     excessByCountry = new Map([...acc].map(([c, a]) => [data.countries[c].iso, a.s / a.n]));
   }
@@ -137,17 +176,17 @@
     // Which countries make up a model's years, largest first.
     const mainCountries = (key, k) => {
       const n = new Map();
-      result.obs.forEach((o) => { if (o.m === key) n.set(o.c, (n.get(o.c) || 0) + 1); });
+      result.obs.forEach((o) => { if (o.m === key) n.set(o.c, (n.get(o.c) || 0) + o.w); });
       const names = [...n].sort((p, q) => q[1] - p[1]).slice(0, k).map(([c]) => data.countries[c].name);
       return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
     };
     const said = clear.map((r) => {
-      const gap = `<strong>${fmt1(Math.abs(r.adj))} points a year ${r.adj > 0 ? "faster" : "slower"}</strong> than expected`;
+      const gap = `<strong>${O().gap(r.adj)}</strong> than expected`;
       // the end of the range nearest zero; close to zero means the finding is fragile
       const edge = Math.min(Math.abs(r.adjCI[0]), Math.abs(r.adjCI[1]));
       const narrow = edge < 0.1 ? ", though only narrowly: its likely range comes close to zero" : "";
-      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries grew about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)${narrow}`;
-      return `${PLURAL[r.key]} grew about ${gap}, in the years they had that model${narrow}`;
+      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries ${O().did} about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)${narrow}`;
+      return `${PLURAL[r.key]} ${O().did} about ${gap}, in the years they had that model${narrow}`;
     });
     const lead = clear.length === 0
       ? "no political or economic model stands out: every difference is small enough to be chance."
@@ -157,13 +196,13 @@
     const list = rows.slice().sort((a, b) => b.adj - a.adj).map((r) =>
       `<li class="${isClear(r) ? "clear" : "unclear"}"><i style="background:${r.color}"></i>${r.label}: <strong>${signed(r.adj)}</strong> <span class="range">(likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})</span></li>`).join("");
     d3.select("#lede").html(
-      `From ${state.from} to ${state.to}, once you allow for the period and how rich each country already was, ${lead}` +
-      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each figure compares a country's actual growth with its <em>expected</em> growth, in percentage points a year.` +
-      `<ul><li><strong>Expected growth</strong> is how fast the countries in this data grew on average in that same year, adjusted for how rich the country already was. ` +
-      `Poorer countries usually grow faster as they catch up, so the expected figure is higher for a country poorer than the typical one that year and lower for a richer one: here, a country twice as rich as the typical one is expected to grow about ${fmt2(-result.beta * Math.LN2)} points a year slower. ` +
-      `Because it is tied to the year, a depression or a world war lowers every country's expected growth and a post-war boom raises it.</li>` +
-      `<li><strong>Example:</strong> if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + ex.adj)}%</strong>, the figure is <strong>${signed(ex.adj)}</strong>. It is not a percentage of income or of the average.</li></ul></div>` +
-      `<p class="list-head">Points of growth a year, versus expected growth:</p>` +
+      `From ${state.from} to ${state.to}, once you allow for the period and ${O().levelEach}, ${lead}` +
+      `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> Each figure compares a country's actual ${O().noun} with its <em>expected</em> ${O().noun}, in ${O().unit}.` +
+      `<ul><li><strong>Expected ${O().noun}</strong> is the average ${O().noun} of the countries in this data in the same ${O().period}, adjusted for ${O().levelThe}. ` +
+      `${O().catchUp(result.beta)} ` +
+      `Because it is tied to the ${O().period}, a depression, a world war or a pandemic lowers every country's expected figure and a boom raises it.</li>` +
+      `<li><strong>Example:</strong> ${O().example(ex.adj)}</li></ul></div>` +
+      `<p class="list-head">Difference from expected ${O().noun}, in ${O().unit}:</p>` +
       `<ul class="lede-list">${list}</ul>` +
       `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across ${data.countries.length} countries, not proof of cause.</span>`);
   }
@@ -173,11 +212,11 @@
   function renderIndicators() {
     const ok = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
     const pos = ok[0], neg = ok[ok.length - 1];
-    const chip = (f, k) => `<span class="chip ${sure(f) ? (f.b > 0 ? "pos" : "neg") : ""}"><span class="k">${k}</span>${f.label} <b>${signed(f.b)} pt</b>${sure(f) ? "" : " (range includes zero)"}</span>`;
+    const chip = (f, k) => `<span class="chip ${sure(f) ? (f.b > 0 ? "pos" : "neg") : ""}"><span class="k">${k}</span>${f.label} <b>${signed(f.b)} ${O().u}</b>${sure(f) ? "" : " (range includes zero)"}</span>`;
     const clear = ok.filter(sure);
     d3.select("#indicators").html(
       chip(pos, "Most positive:") + chip(neg, "Most negative:") +
-      `<span class="chip"><span class="k">Clearly different from zero:</span>${clear.length ? clear.map((f) => f.label.toLowerCase()).join(", ") : "none"}</span>` +
+      `<span class="chip"><span class="k">Clearly different from zero:</span>${clear.length ? clear.map((f) => f.label[0].toLowerCase() + f.label.slice(1)).join(", ") : "none"}</span>` +
       `<span class="chip"><span class="k">Compared</span>${state.within ? "each country with itself" : "across countries"}, ${state.horizon === "decade" ? "ten-year periods" : "single years"} · <a href="#factors-card">details</a></span>`);
   }
   function renderFactors() {
@@ -199,12 +238,15 @@
       .text((f) => `${f.source} · ${fmtInt(f.n)} ${state.horizon === "decade" ? "country-decades" : "country-years"} · ${f.countries} countries`);
     g.append("line").attr("x1", (f) => x(f.ci[0])).attr("x2", (f) => x(f.ci[1])).attr("y1", cy).attr("y2", cy).attr("stroke", col).attr("stroke-width", 3).attr("stroke-linecap", "round");
     g.append("circle").attr("cx", (f) => x(f.b)).attr("cy", cy).attr("r", 6.5).attr("fill", col);
-    g.append("text").attr("x", (f) => x(f.ci[1]) + 8).attr("y", (f) => cy(f) + 4).text((f) => `${signed(f.b)} pt (r = ${fmt2(f.r)})`);
+    g.append("text").attr("x", (f) => x(f.ci[1]) + 8).attr("y", (f) => cy(f) + 4).text((f) => `${signed(f.b)} ${O().u} (r = ${fmt2(f.r)})`);
+    d3.select("#factors-title").text(`Which factors go with ${O().faster}?`);
+    d3.select("#factors-unit").text(O().unit);
+    d3.select("#factors-noun").text(O().noun);
     d3.select("#factors-note").text(
       (state.horizon === "decade"
-        ? `${state.from}–${state.to}, average growth over each decade against the factor at its start (${state.lag === 0 ? "same year" : state.lag === 1 ? "one year earlier" : "five years earlier"}). Figures are points of growth a year, averaged over the decade. `
-        : `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the growth. `) +
-      `r is the plain correlation with growth versus expected. Even the largest values here mean a factor accounts for only a few percent of the differences in growth${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
+        ? `${state.from}–${state.to}, average ${O().noun} over each decade against the factor at its start (${state.lag === 0 ? "same year" : state.lag === 1 ? "one year earlier" : "five years earlier"}). Figures are in ${O().unit}, averaged over the decade. `
+        : `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. `) +
+      `r is the plain correlation with ${O().noun} versus expected. Even the largest values here mean a factor accounts for only a few percent of the differences${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
   }
 
   // ---------- income levels ----------
@@ -295,29 +337,51 @@
   }
 
   // ---------- lines ----------
+  // What the lines can show. gap: the longest stretch between two published
+  // figures that is still drawn as a line.
+  const LINES = {
+    level: { title: "Income per person", series: "gdppc", log: true, gap: 1, fmt: (v) => "$" + fmtInt(v),
+      note: "GDP per person in 2011 international dollars (Maddison), so adjusted for inflation and for price differences between countries. Log scale: equal steps up are equal percentage rises." },
+    mult: { title: "Income per person, multiplied since the first year", series: "gdppc", log: true, gap: 1, base: true, fmt: (v) => fmt1(v) + "×",
+      note: "Each country's income divided by its own first figure in the period (Maddison, 2011 international dollars). Log scale." },
+    life: { title: "Life expectancy at birth", series: "life", log: false, gap: 5, fmt: (v) => fmt1(v) + " yr",
+      note: "Years (Our World in Data). Before 1950 many countries have a figure only every five or ten years; points more than five years apart are not joined." },
+    hdi: { title: "Human development index, without democracy", series: "hdi", log: false, gap: 5, fmt: (v) => fmtInt(v), scale: 100,
+      note: "0 to 100, every five years: health, education and income combined (see the note at the top and in the method section). Nigeria and Ethiopia have none." },
+  };
   function renderLines() {
-    const W = 960, H = 460, m = { t: 12, r: 150, b: 28, l: 46 };
+    const L = LINES[state.linesMode];
+    d3.select("#lines-title").text(L.title);
+    d3.select("#lines-note").text(L.note + " Each stretch takes the colour of the country's model at its start. A missing year in the source is not filled in.");
+    const W = 960, H = 460, m = { t: 12, r: 150, b: 28, l: 56 };
     const shown = data.countries.filter((c) => state.shown.has(c.iso));
     const series = shown.map((c) => {
-      const s = countrySummary(c);
-      const base = s.first;
+      const arr = c[L.series];
+      let base = null;
+      if (L.base) for (let y = state.from; y <= state.to && base == null; y++) base = arr[idx(y)];
       const pts = [];
       for (let y = state.from; y <= state.to; y++) {
-        const v = c.gdppc[idx(y)];
-        if (v != null && base) pts.push({ y, v: v / base, m: classify(c, idx(y)) });
+        const v = arr[idx(y)];
+        if (v != null) pts.push({ y, v: L.base ? v / base : L.scale ? v * L.scale : v, m: classify(c, idx(y)) });
       }
-      return { c, s, pts };
+      return { c, pts };
     }).filter((d) => d.pts.length > 1);
-    const maxV = d3.max(series, (d) => d3.max(d.pts, (p) => p.v)) || 2;
-    const minV = d3.min(series, (d) => d3.min(d.pts, (p) => p.v)) || 0.5;
+    const maxV = d3.max(series, (d) => d3.max(d.pts, (p) => p.v)) ?? 2;
+    const minV = d3.min(series, (d) => d3.min(d.pts, (p) => p.v)) ?? 0.5;
     const x = d3.scaleLinear().domain([state.from, state.to]).range([m.l, W - m.r]);
-    const yS = d3.scaleLog().domain([Math.min(0.8, minV * 0.9), maxV * 1.1]).range([H - m.b, m.t]).nice();
+    const yS = (L.log
+      ? d3.scaleLog().domain([L.base ? Math.min(0.8, minV * 0.9) : minV * 0.9, maxV * 1.1])
+      : d3.scaleLinear().domain([Math.max(0, minV - 5), maxV + 3])).range([H - m.b, m.t]).nice();
     const svg = d3.select("#lines").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
     svg.selectAll("*").remove();
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickFormat(d3.format("d")).ticks(8));
-    const ticks = [0.5, 1, 2, 5, 10, 20, 50].filter((t) => t >= yS.domain()[0] && t <= yS.domain()[1]);
-    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(yS).tickValues(ticks).tickFormat((d) => d + "×").tickSize(-(W - m.l - m.r)));
+    const [d0, d1] = yS.domain();
+    const yAxis = d3.axisLeft(yS).tickSize(-(W - m.l - m.r));
+    if (L.log) {
+      const cand = L.base ? [0.5, 1, 2, 5, 10, 20, 50] : [250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];
+      yAxis.tickValues(cand.filter((t) => t >= d0 && t <= d1)).tickFormat(L.base ? (d) => d + "×" : (d) => "$" + d3.format("~s")(d));
+    } else yAxis.ticks(8);
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`).call(yAxis);
     const g = svg.append("g");
     series.forEach((s) => {
       const dim = state.highlight && state.highlight !== s.c.iso;
@@ -326,12 +390,13 @@
         .on("mousemove", (ev) => {
           const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
           const p = s.pts.find((q) => q.y === yr);
-          showTip(ev, `<strong>${s.c.name}</strong><br>${p ? `${yr}: ${fmt1(p.v)}× · ${p.m ? MODEL_BY_KEY[p.m].label : "no V-Dem data"}` : ""}`);
+          const p2 = p || s.pts.reduce((best, q) => (Math.abs(q.y - yr) < Math.abs(best.y - yr) ? q : best), s.pts[0]);
+          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)} · ${p2.m ? MODEL_BY_KEY[p2.m].label : "no V-Dem data"}`);
         })
         .on("mouseleave", hideTip);
       for (let k = 1; k < s.pts.length; k++) {
         const a = s.pts[k - 1], b = s.pts[k];
-        if (b.y !== a.y + 1) continue; // a gap in the source stays a gap
+        if (b.y - a.y > L.gap) continue; // a gap in the source stays a gap
         grp.append("line").attr("x1", x(a.y)).attr("x2", x(b.y)).attr("y1", yS(a.v)).attr("y2", yS(b.v))
           .attr("stroke", a.m ? MODEL_BY_KEY[a.m].color : "#bbb")
           .attr("stroke-width", state.highlight === s.c.iso ? 3 : 1.6).attr("stroke-linecap", "round");
@@ -339,7 +404,7 @@
       // isolated points (a year with no neighbour)
       s.pts.forEach((p, k) => {
         const prev = s.pts[k - 1], next = s.pts[k + 1];
-        if ((!prev || prev.y !== p.y - 1) && (!next || next.y !== p.y + 1))
+        if ((!prev || p.y - prev.y > L.gap) && (!next || next.y - p.y > L.gap))
           grp.append("circle").attr("cx", x(p.y)).attr("cy", yS(p.v)).attr("r", 2.2).attr("fill", p.m ? MODEL_BY_KEY[p.m].color : "#bbb");
       });
     });
@@ -349,7 +414,7 @@
     for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 12) ends[k].y = ends[k - 1].y + 12;
     g.selectAll("text.end").data(ends).join("text").attr("class", (d) => state.highlight && state.highlight !== d.s.c.iso ? "dim" : null)
       .attr("x", (d) => d.x + 6).attr("y", (d) => d.y + 4).style("cursor", "pointer")
-      .text((d) => `${d.s.c.name} ${fmt1(d.v)}×`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
+      .text((d) => `${d.s.c.name} ${L.fmt(d.v)}`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
   }
 
   // ---------- bars ----------
@@ -364,7 +429,7 @@
     const svg = d3.select("#bars").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
     svg.selectAll("*").remove();
     svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`)
-      .call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)).tickFormat((d) => (key === "adj" ? signed(d) : fmt1(d) + "%")));
+      .call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)).tickFormat((d) => (key === "adj" ? signed(d) : O().raw(d))));
     svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "currentColor").attr("stroke-dasharray", "3 3").attr("opacity", 0.6);
     const g = svg.selectAll("g.row").data(rows).join("g").attr("class", "row");
     g.append("text").attr("x", m.l - 10).attr("y", (r) => y(r.key) + y.bandwidth() / 2 - 2).attr("text-anchor", "end").style("font-weight", 600).text((r) => r.label);
@@ -377,7 +442,7 @@
     [0, 1].forEach((j) => g.append("line").attr("x1", (r) => x(r[ciKey][j])).attr("x2", (r) => x(r[ciKey][j]))
       .attr("y1", (r) => y(r.key) + 4).attr("y2", (r) => y(r.key) + y.bandwidth() - 4).attr("stroke", "currentColor").attr("stroke-width", 1.4));
     g.append("text").attr("x", (r) => x(Math.max(r[ciKey][1], 0)) + 6).attr("y", (r) => y(r.key) + y.bandwidth() / 2 + 4)
-      .text((r) => (key === "adj" ? signed(r[key]) + " pt" : fmt1(r[key]) + "%"));
+      .text((r) => (key === "adj" ? signed(r[key]) + " " + O().u : O().raw(r[key])));
     // highlighted country's own average in each model
     if (state.highlight) {
       const ci = data.countries.findIndex((c) => c.iso === state.highlight);
@@ -385,19 +450,27 @@
       result.obs.forEach((o, k) => {
         if (o.c !== ci) return;
         const t = per[o.m] || (per[o.m] = { s: 0, n: 0 });
-        t.s += key === "adj" ? result.residual[k] : o.g; t.n++;
+        t.s += o.w * (key === "adj" ? result.residual[k] : o.g); t.n += o.w;
       });
       rows.forEach((r) => {
         const t = per[r.key]; if (!t) return;
         const v = t.s / t.n, cx = x(Math.max(x.domain()[0], Math.min(x.domain()[1], v)));
         svg.append("path").attr("d", d3.symbol(d3.symbolDiamond, 70)()).attr("transform", `translate(${cx},${y(r.key) + y.bandwidth() / 2})`)
-          .attr("fill", "currentColor").append("title").text(`${state.highlight}: ${fmt1(v)} (${t.n} years)`);
+          .attr("fill", "currentColor").append("title").text(`${state.highlight}: ${fmt1(v)} (${fmtInt(t.n)} years)`);
       });
     }
     const hl = state.highlight ? data.countries.find((c) => c.iso === state.highlight).name : null;
+    d3.select("#bars-title").text(O().title);
+    d3.select("#bars-what").text(O().what);
+    d3.select("#bars-noun").text("expected " + O().noun);
+    d3.select("#bars-level").text(O().levelThe);
+    d3.select("#measure option[value=adj]").text(`${O().short} versus expected, adjusted for the ${O().period} and starting level (${O().unit})`);
+    d3.select("#measure option[value=raw]").text(`Average ${O().noun}, unadjusted (${O().rawUnit})`);
     d3.select("#bars-note").text(
-      `Growth from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"}. ` +
-      `Expected growth here: the average growth of the countries in the data that same year, minus about ${fmt2(-result.beta * Math.LN2)} points a year for each doubling of income above the typical country that year (plus as much for each halving below it).` +
+      `${O().short} from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. ` +
+      (state.outcome === "income"
+        ? `Expected growth here: the average growth of the countries in the data that same year, minus about ${fmt2(-result.beta * Math.LN2)} points a year for each doubling of income above the typical country that year (plus as much for each halving below it).`
+        : O().catchUp(result.beta)) +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }
 
@@ -452,8 +525,10 @@
     return s / Math.sqrt(sa * sb);
   }
   const SX = { corr: "Average corruption (0–100)", libdem: "Average liberal democracy (0–1)", stown: "Average state ownership (0–4)", efw: "Average Fraser economic freedom (0–10)", life: "Average life expectancy (years)", top1: "Average top 1% income share (%)" };
-  const SY = { growth: "Average growth (% a year)", excess: "Growth versus expected (points a year)" };
+  const SY = { growth: "Average income growth (% a year)", excess: "" };
   function renderScatter() {
+    SY.excess = `${O().short} versus expected (${O().unit})`;
+    d3.select("#sy option[value=excess]").text(SY.excess);
     const all = data.countries.map(countrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
     const W = 960, H = 460, m = { t: 14, r: 120, b: 44, l: 56 };
     const x = d3.scaleLinear().domain(d3.extent(all, (s) => s[state.sx])).nice().range([m.l, W - m.r]);
@@ -538,6 +613,7 @@
     { key: "main", label: "Years in each model", f: null },
   ];
   function renderTable() {
+    COLS.find((c) => c.key === "excess").label = `${O().short} vs expected, ${O().u}`;
     const rows = data.countries.filter((c) => state.shown.has(c.iso)).map(countrySummary);
     const { key, dir } = state.sort;
     rows.sort((a, b) => {
@@ -562,6 +638,7 @@
 
   function renderAll(heavy) {
     if (heavy) recompute();
+    d3.select("#outcome-note").html(O().note);
     renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderCompass(); renderScatter(); renderFraser(); renderTable();
   }
   recompute();

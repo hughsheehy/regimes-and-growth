@@ -72,3 +72,9 @@ tbody tr { cursor: pointer; }
 .how-to-read ul { margin: 6px 0 0; padding-left: 18px; }
 .how-to-read li { margin: 4px 0; }
 .small-multiples.levels { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+
+.outcome-bar { margin: 0.6rem 0 0.4rem; padding: 0.55rem 0.8rem; border: 1px solid var(--line, #ddd); border-radius: 8px; background: var(--card, #fff); }
+.outcome-bar label { font-weight: 600; }
+.outcome-bar select { margin-left: 0.4rem; font-weight: 400; }
+.outcome-bar .note { margin: 0.4rem 0 0; }
+.outcome-bar sup a { text-decoration: none; }

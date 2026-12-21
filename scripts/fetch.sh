@@ -15,8 +15,8 @@ unzip -o -j vdem.zip '*.csv' && rm vdem.zip
 curl -fL -A "Mozilla/5.0" -o EFW_2026_For_Researchers.xlsx \
   https://efotw.org/downloads/EFW_2026_For_Researchers.xlsx
 
-# Life expectancy and top 1% income share, via Our World in Data (CC BY 4.0)
-for g in life-expectancy income-share-top-1-before-tax-wid; do
+# Life expectancy, top 1% income share and years of schooling, via Our World in Data (CC BY 4.0)
+for g in life-expectancy income-share-top-1-before-tax-wid mean-years-of-schooling-long-run; do
   curl -fL -A "Mozilla/5.0" -o "$g.csv" \
     "https://ourworldindata.org/grapher/$g.csv?v=1&csvType=full&useColumnShortNames=true"
 done

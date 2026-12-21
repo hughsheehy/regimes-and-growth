@@ -37,39 +37,55 @@
 
   // One observation per country-year with income in both t and t+1 (no interpolation).
   // lag: the model is taken from year t - lag.
-  function observations(data, from, to, lag) {
+  // What is being explained. change() gives the rate per period between two
+  // published figures n years apart; level() is the starting level that the
+  // "expected" adjustment allows for (poorer or less healthy countries catch up).
+  const OUTCOMES = {
+    income: { series: "gdppc", maxGap: 1, change: (a, b, n) => (100 * Math.log(b / a)) / n, level: (a) => Math.log(a), skipFactors: [] },
+    life: { series: "life", maxGap: 5, change: (a, b, n) => (10 * (b - a)) / n, level: (a) => a, skipFactors: ["life"] },
+    hdi: { series: "hdi", maxGap: 5, change: (a, b, n) => (1000 * (b - a)) / n, level: (a) => a, skipFactors: ["life"] },
+  };
+
+  // One observation per pair of consecutive published figures at most maxGap
+  // years apart (for income, consecutive years only). Nothing is interpolated.
+  // w = years covered, used as the weight. The model is taken from year t - lag.
+  function observations(data, from, to, lag, outcome = "income") {
+    const O = OUTCOMES[outcome];
     const y0 = data.years[0];
     const obs = [];
     data.countries.forEach((c, ci) => {
+      const v = c[O.series];
       for (let y = from; y < to; y++) {
-        const i = y - y0;
-        const a = c.gdppc[i], b = c.gdppc[i + 1];
-        if (a == null || b == null) continue;
-        const m = classify(c, i - lag);
-        if (m == null) continue;
-        obs.push({ c: ci, year: y, g: 100 * Math.log(b / a), lny: Math.log(a), m });
+        const a = v[y - y0];
+        if (a == null) continue;
+        let y2 = null;
+        for (let k = 1; k <= O.maxGap && y + k <= to; k++) if (v[y + k - y0] != null) { y2 = y + k; break; }
+        if (y2 == null) continue;
+        const m = classify(c, y - y0 - lag);
+        if (m != null) obs.push({ c: ci, year: y, g: O.change(a, v[y2 - y0], y2 - y), lny: O.level(a), m, w: y2 - y });
+        y = y2 - 1; // next interval starts where this one ends
       }
     });
     return obs;
   }
 
-  // Growth in excess of what the year and the starting income predict:
-  // year fixed effects plus log income, by Frisch-Waugh (demean within year).
+  // Change in excess of what the year and the starting level predict:
+  // year fixed effects plus starting level, by Frisch-Waugh (demean within year), weighted.
   function residuals(obs) {
     const byYear = new Map();
     obs.forEach((o) => {
       let s = byYear.get(o.year);
-      if (!s) byYear.set(o.year, (s = { n: 0, g: 0, x: 0 }));
-      s.n++; s.g += o.g; s.x += o.lny;
+      if (!s) byYear.set(o.year, (s = { w: 0, g: 0, x: 0 }));
+      s.w += o.w; s.g += o.w * o.g; s.x += o.w * o.lny;
     });
     let sxy = 0, sxx = 0;
     const gt = new Float64Array(obs.length), xt = new Float64Array(obs.length);
     obs.forEach((o, k) => {
       const s = byYear.get(o.year);
-      gt[k] = o.g - s.g / s.n;
-      xt[k] = o.lny - s.x / s.n;
-      sxy += gt[k] * xt[k];
-      sxx += xt[k] * xt[k];
+      gt[k] = o.g - s.g / s.w;
+      xt[k] = o.lny - s.x / s.w;
+      sxy += o.w * gt[k] * xt[k];
+      sxx += o.w * xt[k] * xt[k];
     });
     const beta = sxx > 0 ? sxy / sxx : 0;
     const e = new Float64Array(obs.length);
@@ -80,11 +96,11 @@
   function meansByModel(obs, values) {
     const s = {};
     obs.forEach((o, k) => {
-      const t = s[o.m] || (s[o.m] = { sum: 0, n: 0 });
-      t.sum += values[k]; t.n++;
+      const t = s[o.m] || (s[o.m] = { sum: 0, w: 0 });
+      t.sum += o.w * values[k]; t.w += o.w;
     });
     const out = {};
-    for (const k in s) out[k] = s[k].sum / s[k].n;
+    for (const k in s) out[k] = s[k].sum / s[k].w;
     return out;
   }
 
@@ -109,8 +125,8 @@
   // Estimates by model, raw and adjusted, with 95% intervals from a bootstrap
   // that resamples whole countries (years of one country are not independent).
   function analyse(data, opts) {
-    const { from, to, lag = 0, reps = 400, seed = 7 } = opts;
-    const obs = observations(data, from, to, lag);
+    const { from, to, lag = 0, outcome = "income", reps = 400, seed = 7 } = opts;
+    const obs = observations(data, from, to, lag, outcome);
     const res = residuals(obs);
     const raw = meansByModel(obs, obs.map((o) => o.g));
     const adj = meansByModel(obs, res.e);
@@ -146,7 +162,7 @@
       };
       return {
         key: m.key, label: m.label, color: m.color,
-        n: mine.length, countries: countries.size,
+        n: mine.reduce((t, o) => t + o.w, 0), countries: countries.size,
         raw: raw[m.key] ?? null, rawCI: ci(draws.raw[m.key]),
         adj: adj[m.key] ?? null, adjCI: ci(draws.adj[m.key]),
         // share of bootstrap draws where the model is missing entirely
@@ -170,11 +186,11 @@
   // each factor, measured lag years earlier. within: compare each country with
   // itself over time (removes everything fixed about a country).
   function factorEffects(data, opts) {
-    const { from, to, lag = 1, within = false, horizon = "year", reps = 300, seed = 11 } = opts;
-    const obs = observations(data, from, to, lag);
+    const { from, to, lag = 1, within = false, horizon = "year", outcome = "income", reps = 300, seed = 11 } = opts;
+    const obs = observations(data, from, to, lag, outcome);
     const res = residuals(obs);
     const y0 = data.years[0];
-    return FACTORS.map((f) => {
+    return FACTORS.filter((f) => !OUTCOMES[outcome].skipFactors.includes(f.key)).map((f) => {
       const pts = [];
       if (horizon === "decade") {
         // Average growth above expected per country and calendar decade (at least
@@ -183,7 +199,7 @@
         obs.forEach((o, k) => {
           const d0 = Math.floor(o.year / 10) * 10, key = o.c + "_" + d0;
           const t = dec.get(key) || { c: o.c, d0, s: 0, n: 0 };
-          t.s += res.e[k]; t.n++; dec.set(key, t);
+          t.s += o.w * res.e[k]; t.n += o.w; dec.set(key, t);
         });
         dec.forEach((t) => {
           if (t.n < 8) return;
@@ -242,7 +258,7 @@
     });
   }
 
-  const api = { MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
+  const api = { OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
     observations, residuals, analyse, factorEffects };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analysis = api;

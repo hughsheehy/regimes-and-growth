@@ -12,6 +12,16 @@
   <header>
     <h1>Did the economic model or the regime matter for growth? 49 countries, 1900–2022</h1>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
+    <div class="outcome-bar">
+      <label>What to explain
+        <select id="outcome">
+          <option value="income" selected>Growth of income per person</option>
+          <option value="life">Gains in life expectancy</option>
+          <option value="hdi">Gains in human development (HDI, without democracy)</option>
+        </select>
+      </label>
+      <p class="note" id="outcome-note"></p>
+    </div>
     <p class="lede" id="lede">Loading…</p>
     <div class="indicators" id="indicators" aria-live="polite"></div>
   </header>
@@ -21,7 +31,7 @@
     <div class="row">
       <label>From <select id="from"></select></label>
       <label>To <select id="to"></select></label>
-      <label>Growth is credited to the model of
+      <label>Each change is credited to the model of
         <select id="lag">
           <option value="0">the same year</option>
           <option value="1" selected>the year before</option>
@@ -38,19 +48,29 @@
       </div>
       <div id="countries"></div>
     </fieldset>
-    <p class="note">The growth estimates always use all 49 countries in the chosen period; the country boxes only change what the charts draw. Click a country on a line, a dot or a row to highlight it everywhere; click again to release it.</p>
+    <p class="note">The estimates always use all 49 countries in the chosen period; the country boxes only change what the charts draw. Click a country on a line, a dot or a row to highlight it everywhere; click again to release it.</p>
   </section>
 
   <section class="card">
-    <h2>Income per person, multiplied since the first year</h2>
-    <p class="note">Log scale, adjusted for inflation (Maddison, 2011 international dollars). Each yearly stretch takes the colour of the country's model that year. Gaps are left as gaps: a missing year in the source is not filled in.</p>
+    <h2 id="lines-title">Income per person</h2>
+    <div class="row">
+      <label>Show
+        <select id="lines-mode">
+          <option value="level" selected>Income per person (2011 dollars)</option>
+          <option value="mult">Income, multiple of the first year</option>
+          <option value="life">Life expectancy (years)</option>
+          <option value="hdi">Human development index (0–100)</option>
+        </select>
+      </label>
+    </div>
+    <p class="note" id="lines-note"></p>
     <div class="legend" id="legend-lines"></div>
     <div id="lines" class="chart"></div>
   </section>
 
   <section class="card">
-    <h2>How did income grow under each model?</h2>
-    <p class="note">Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent). The adjusted measure compares it with <a href="#how-to-read">expected growth</a>: the average growth of the countries in the data in that same year, adjusted for how rich the country already was. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by catch-up from poverty. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
+    <h2 id="bars-title">How did income grow under each model?</h2>
+    <p class="note"><span id="bars-what"></span> The adjusted measure compares it with <a href="#how-to-read" id="bars-noun">expected growth</a>: the average for the countries in the data over the same years, adjusted for <span id="bars-level">how rich the country already was</span>. That way a model is not flattered by the era it dominated (most of Europe grew fast after 1950, whatever its model) or by catch-up from poverty. Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries, because one country's years are not independent. A whisker crossing zero means the data cannot tell the model apart from average.</p>
     <div class="row">
       <label>Measure
         <select id="measure">
@@ -64,8 +84,8 @@
   </section>
 
   <section class="card" id="factors-card">
-    <h2>Which factors go with faster or slower growth?</h2>
-    <p class="note">Each row reads "more of this goes with faster (right) or slower (left) growth". The figure is the points of growth a year above or below <a href="#how-to-read">expected growth</a> (the same-year average, adjusted for income, as above) that go with one typical step up in the factor (one standard deviation), measured in the year the growth is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster growth. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
+    <h2 id="factors-title">Which factors go with faster or slower growth?</h2>
+    <p class="note">Each row reads "more of this goes with a faster (right) or slower (left) <span id="factors-noun">growth</span>". The figure is in <span id="factors-unit">points a year</span>, above or below the <a href="#how-to-read">expected figure</a> (the average for the same years, adjusted for the starting level, as above), that goes with one typical step up in the factor (one standard deviation), measured in the year the change is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster improvement. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
     <div class="row">
       <label>Compare
         <select id="within">
@@ -130,8 +150,8 @@
       </label>
       <label>Vertical axis
         <select id="sy">
-          <option value="growth">Average growth (% a year)</option>
-          <option value="excess">Growth versus expected: same year, adjusted for income (points)</option>
+          <option value="growth">Average income growth (% a year)</option>
+          <option value="excess">Versus expected</option>
         </select>
       </label>
     </div>
@@ -159,6 +179,7 @@
       <li><strong>Political regime, state ownership, corruption, independence:</strong> <a href="https://v-dem.net/data/the-v-dem-dataset/">V-Dem v16</a> (Coppedge et al. 2026): Regimes of the World (<code>v2x_regime</code>), liberal democracy (<code>v2x_libdem</code>), state ownership of the economy (<code>v2clstown_osp</code>), political corruption (<code>v2x_corr</code>) and independent statehood (<code>v2svindep</code>). Licence CC BY-SA 4.0.</li>
       <li><strong>Life expectancy at birth:</strong> <a href="https://ourworldindata.org/grapher/life-expectancy">Our World in Data</a>, combining Riley (2005), Zijdeman et al. (2015, Clio Infra), the Human Mortality Database and UN World Population Prospects 2024. Before 1950 many countries have a figure only every five or ten years. Licence CC BY 4.0.</li>
       <li><strong>Inequality:</strong> share of pre-tax national income going to the top 1%, from the <a href="https://wid.world/">World Inequality Database</a> via <a href="https://ourworldindata.org/grapher/income-share-top-1-before-tax-wid">Our World in Data</a>, without WID's extrapolated years. Long series for the United States, France, Finland, Ireland, Sweden and a few others; many countries only from the 1980s or 2000s.</li>
+      <li><strong>Years of schooling:</strong> average years of education of people aged 15–64, every five years, from Barro and Lee (2015) and Lee and Lee (2016) via <a href="https://ourworldindata.org/grapher/mean-years-of-schooling-long-run">Our World in Data</a>. No series for Nigeria or Ethiopia. Used only in the HDI.</li>
       <li><strong>Economic freedom:</strong> <a href="https://efotw.org/dataset/">Economic Freedom of the World 2026</a> (Gwartney, Lawson, Murphy and Mitchell, Fraser Institute), shown for comparison only.</li>
     </ul>
     <h3>The models</h3>
@@ -173,6 +194,8 @@
     <ul>
       <li>Growth is the change in log income from one year to the next, only where both years have a figure.</li>
       <li><strong>Expected growth</strong> is the prediction from one regression fitted on all 49 countries in the chosen period: growth on a separate average for each year (year fixed effects) plus the log of the country's income at the start of the year. In words: the average growth of the countries in the data that year, adjusted up for countries poorer than the typical one that year and down for richer ones. "Growth versus expected" is actual growth minus that prediction.</li>
+      <li id="hdi-note"><strong>* The human development index (HDI)</strong> is a composite, built here the way Leandro Prados de la Escosura builds his historical index (<em>Human Development and the Path to Freedom</em>, 2022) but with one part left out. It is the geometric mean of three scores, each from 0 to 1: health, life expectancy scaled between 20 and 85 years; education, mean years of schooling scaled between 0 and 15; income, the log of GDP per person scaled between $100 and $47,000 at 1990 prices (converted to Maddison's 2011 dollars). It is shown multiplied by 100, every five years, where all three parts exist. Prados de la Escosura's "augmented" version, published by Our World in Data, adds a fourth score, V-Dem's liberal democracy index: that would make democracies score higher by construction, which is circular on a page that compares regimes, so it is left out here. The index still contains income and life expectancy, so it overlaps with both of the other outcomes; a geometric mean also means a low score on one part pulls the whole index down more than an average would. This is a reconstruction, not his published series.</li>
+      <li>Life expectancy and HDI gains use the same method as growth: the change between two published figures (up to five years apart, as a rate per decade), compared with the average change of the countries in the data over the same years, adjusted for the starting level (a country that already lives long or scores high has less room to rise). Each change is weighted by the years it covers.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
       <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>

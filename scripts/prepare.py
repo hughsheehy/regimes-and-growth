@@ -9,6 +9,7 @@ Nothing is interpolated: a year with no figure in a source stays null.
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -101,6 +102,36 @@ def main():
     top1 = pd.read_csv(RAW / "income-share-top-1-before-tax-wid.csv")
     top1 = top1[top1.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
 
+    mys = pd.read_csv(RAW / "mean-years-of-schooling-long-run.csv")
+    mys = mys[mys.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
+
+    # Historical HDI, built the way Prados de la Escosura builds his (geometric
+    # mean of health, education and income indices) but without the freedom
+    # index of his "augmented" version, which would make it partly a measure
+    # of democracy. His income bounds are $100 and $47,000 in 1990 dollars;
+    # they are converted to Maddison's 2011 dollars with the ratio of the US
+    # figure for 1990 in the two price bases (1990 Geary-Khamis $23,201).
+    to2011 = mad[("USA", 1990)] / 23201
+    inc_lo, inc_hi = np.log(100 * to2011), np.log(47000 * to2011)
+
+    def life_near(iso, y):
+        for d in (0, 1, -1, 2, -2):
+            v = life.get((iso, y + d))
+            if v is not None and not pd.isna(v):
+                return float(v)
+        return None
+
+    def hdi(iso, y):
+        e, g, lv = mys.get((iso, y)), mad.get((iso, y)), life_near(iso, y)
+        if e is None or g is None or lv is None or pd.isna(e) or pd.isna(g):
+            return None
+        h = min(max((lv - 20) / (85 - 20), 0), 1)
+        ed = min(max(e / 15, 0), 1)
+        inc = min(max((np.log(g) - inc_lo) / (inc_hi - inc_lo), 0), 1)
+        if min(h, ed, inc) <= 0:
+            return None
+        return (h * ed * inc) ** (1 / 3)
+
     out = []
     ordered = sorted(COUNTRIES.items(), key=lambda kv: REGION_ORDER.index(kv[1][1]))
     for iso, (name, region, fraser_name) in ordered:
@@ -130,6 +161,8 @@ def main():
             "efw_hist": fh,                       # Fraser's separate 1950-65 estimates
             "life": col(life, iso, 1),            # life expectancy at birth, years
             "top1": col(top1, iso, 1),            # top 1% share of pre-tax income, %
+            "school": col(mys, iso, 1),           # mean years of schooling, ages 15-64 (every 5 years)
+            "hdi": [r(hdi(iso, y), 3) if y % 5 == 0 else None for y in years],  # 0-1, every 5 years
         })
 
     meta = {
@@ -140,6 +173,8 @@ def main():
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
             "life": "Life expectancy: Riley (2005), Zijdeman et al. (2015), HMD, UN WPP (2024), via Our World in Data",
+            "school": "Mean years of schooling: Barro and Lee (2015), Lee and Lee (2016), via Our World in Data",
+            "hdi": "Historical HDI built from life expectancy, schooling and Maddison income with Prados de la Escosura's formula, without his freedom index",
             "top1": "Top 1% pre-tax income share: World Inequality Database (2026), via Our World in Data",
             "fraser": "Economic Freedom of the World 2026 dataset (Gwartney, Lawson, Murphy & Mitchell 2026)",
         },
