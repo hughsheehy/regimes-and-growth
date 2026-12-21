@@ -123,18 +123,26 @@
   }
 
   // ---------- lede ----------
+  // Plural names for sentences ("colonies grew ... slower").
+  const PLURAL = {
+    dem_market: "market democracies", dem_mixed: "democracies with mixed economies", dem_state: "democracies with state-run economies",
+    aut_market: "autocracies with market economies", aut_mixed: "autocracies with mixed economies", aut_state: "autocracies with state-run economies",
+    dep: "colonies and dependent territories",
+  };
   function renderLede() {
     const rows = result.rows.filter((r) => r.n > 0);
-    const parts = rows.map((r) => {
-      const sure = r.adjCI[0] > 0 || r.adjCI[1] < 0;
-      return `${r.label.toLowerCase()}, <strong>${signed(r.adj)}</strong> (95% range ${signed(r.adjCI[0])} to ${signed(r.adjCI[1])})${sure ? "" : "*"}`;
-    });
-    const clear = rows.filter((r) => r.adjCI[0] > 0 || r.adjCI[1] < 0).map((r) => r.label.toLowerCase());
+    const isClear = (r) => r.adjCI[0] > 0 || r.adjCI[1] < 0;
+    const clear = rows.filter(isClear);
+    const said = clear.map((r) => `${PLURAL[r.key]} grew about <strong>${fmt1(Math.abs(r.adj))} points a year ${r.adj > 0 ? "faster" : "slower"}</strong> than expected`);
+    const lead = clear.length === 0
+      ? "no political or economic model stands out: every difference is small enough to be chance."
+      : `only ${clear.length === 1 ? "one thing stands out" : "a few things stand out"}: ${said.join(", and ")}. For every other model the difference is small enough to be chance.`;
+    const list = rows.slice().sort((a, b) => b.adj - a.adj).map((r) =>
+      `<li class="${isClear(r) ? "clear" : "unclear"}"><i style="background:${r.color}"></i>${r.label}: <strong>${signed(r.adj)}</strong> <span class="range">(likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})</span></li>`).join("");
     d3.select("#lede").html(
-      `Between <strong>${state.from}</strong> and <strong>${state.to}</strong>, after allowing for the year and each country's starting income, a year under each model went with this many points of annual growth above or below expected: ${parts.join("; ")}. ` +
-      `<br><span class="note">* The range includes zero: the data cannot tell this model apart from average. ` +
-      (clear.length ? `Only ${clear.join(" and ")} ${clear.length > 1 ? "stand" : "stands"} apart. ` : "No model stands clearly apart. ") +
-      `Associations across 32 countries, not proof of cause.</span>`);
+      `From ${state.from} to ${state.to}, once you allow for the period and how rich each country already was, ${lead}` +
+      `<ul class="lede-list">${list}</ul>` +
+      `<span class="note">Points of annual growth above or below what was expected for a country with that income in that year: +0.5 means growing half a percent a year faster. The range is where the true figure most likely lies (95%); greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across 32 countries, not proof of cause.</span>`);
   }
 
   // ---------- factor indicators and ranking ----------

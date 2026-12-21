@@ -63,3 +63,7 @@ tbody tr { cursor: pointer; }
 .chip.pos { border-color: #2f9e72; } .chip.neg { border-color: #c2412d; }
 .chip .k { color: var(--muted); margin-right: 4px; }
 .credit { color: var(--muted); font-size: 0.9rem; margin: -4px 0 12px; }
+.lede-list { list-style: none; padding: 0; margin: 10px 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 4px 20px; font-size: 0.93rem; }
+.lede-list i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.lede-list .unclear { opacity: 0.6; }
+.lede-list .range { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
