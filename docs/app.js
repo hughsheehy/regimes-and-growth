@@ -420,7 +420,7 @@
           const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
           const p = s.pts.find((q) => q.y === yr);
           const p2 = p || s.pts.reduce((best, q) => (Math.abs(q.y - yr) < Math.abs(best.y - yr) ? q : best), s.pts[0]);
-          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)}${s.late ? ` its ${s.baseYear} income (no figure before ${s.baseYear})` : ""}${s.c.iso === "IRL" && (data.meta.irlFilled || []).includes(p2.y) ? ` <span class="tip-note">(from Andersson and Lennard's Irish estimates, chained to Maddison's 1913 figure)</span>` : ""} · ${p2.m ? modelName(s.c, idx(p2.y), p2.m) : "no V-Dem data"}`);
+          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)}${s.late ? ` its ${s.baseYear} income (no figure before ${s.baseYear})` : ""}${s.c.iso === "IRL" && p2.y >= 2000 && L.series === "gdppc" ? ` <span class="tip-note">(GDP, inflated by multinational profits booked in Ireland; see the method notes)</span>` : ""}${s.c.iso === "IRL" && (data.meta.irlFilled || []).includes(p2.y) ? ` <span class="tip-note">(from Andersson and Lennard's Irish estimates, chained to Maddison's 1913 figure)</span>` : ""} · ${p2.m ? modelName(s.c, idx(p2.y), p2.m) : "no V-Dem data"}`);
         })
         .on("mouseleave", hideTip);
       for (let k = 1; k < s.pts.length; k++) {
