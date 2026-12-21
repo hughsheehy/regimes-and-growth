@@ -8,7 +8,7 @@
   const LAST_INCOME = data.meta.lastIncome;
   const idx = (y) => y - Y0;
 
-  const DEFAULT = ["IRL", "GBR", "USA", "SWE", "ESP", "CHE", "RUS", "CHN", "KOR", "SGP", "CHL", "ARG", "VEN", "VNM"];
+  const DEFAULT = ["IRL", "GBR", "USA", "SWE", "ESP", "RUS", "CHN", "KOR", "SGP", "IND", "ARG", "VEN", "NGA", "KEN", "EGY", "TUR"];
   const state = {
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
@@ -16,7 +16,7 @@
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
-  const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt1(Math.abs(v));
+  const signed = (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt1(Math.abs(r)); };
   const corrScale = d3.scaleSequential(d3.interpolateRdYlGn).domain([1, 0]);
   const tip = document.getElementById("tip");
 
@@ -143,8 +143,11 @@
     };
     const said = clear.map((r) => {
       const gap = `<strong>${fmt1(Math.abs(r.adj))} points a year ${r.adj > 0 ? "faster" : "slower"}</strong> than expected`;
-      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries grew about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)`;
-      return `${PLURAL[r.key]} grew about ${gap}, in the years they had that model`;
+      // the end of the range nearest zero; close to zero means the finding is fragile
+      const edge = Math.min(Math.abs(r.adjCI[0]), Math.abs(r.adjCI[1]));
+      const narrow = edge < 0.1 ? ", though only narrowly: its likely range comes close to zero" : "";
+      if (r.key === "dep") return `in the years they were still colonies or dependent territories, countries grew about ${gap} (mostly ${mainCountries("dep", 3)}, before independence; once independent, their years count under their new model)${narrow}`;
+      return `${PLURAL[r.key]} grew about ${gap}, in the years they had that model${narrow}`;
     });
     const lead = clear.length === 0
       ? "no political or economic model stands out: every difference is small enough to be chance."
@@ -162,7 +165,7 @@
       `<li><strong>Example:</strong> if expected growth was <strong>2.0%</strong> and the country actually grew <strong>${fmt1(2 + ex.adj)}%</strong>, the figure is <strong>${signed(ex.adj)}</strong>. It is not a percentage of income or of the average.</li></ul></div>` +
       `<p class="list-head">Points of growth a year, versus expected growth:</p>` +
       `<ul class="lede-list">${list}</ul>` +
-      `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across 32 countries, not proof of cause.</span>`);
+      `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across ${data.countries.length} countries, not proof of cause.</span>`);
   }
 
   // ---------- factor indicators and ranking ----------

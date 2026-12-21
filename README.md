@@ -1,6 +1,6 @@
 # Income, regime and economic model, 1900–2022
 
-An interactive page about how income per person grew in 32 countries under
+An interactive page about how income per person grew in 49 countries under
 different political and economic models, and which factors go with faster or
 slower growth.
 
@@ -25,7 +25,8 @@ public data and changes how it is done:
 - **Growth credited to the year before by default,** so a crisis that brings
   down a government is not blamed on its successor.
 - **All models reported** in the summary, not a selection.
-- **Ireland added,** along with life expectancy, the top 1% income share, and a
+- **More countries:** Ireland, and 17 more from Africa, the Middle East, Asia
+  and Latin America, for 49 in all, along with life expectancy, the top 1% income share, and a
   ranking of which factors go with growth, across countries or within each
   country over time.
 

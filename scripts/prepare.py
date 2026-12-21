@@ -51,7 +51,25 @@ COUNTRIES = {
     "SGP": ("Singapore", "Asia and Oceania", "Singapore"),
     "IND": ("India", "Asia and Oceania", "India"),
     "AUS": ("Australia", "Asia and Oceania", "Australia"),
+    "IDN": ("Indonesia", "Asia and Oceania", "Indonesia"),
+    "PHL": ("Philippines", "Asia and Oceania", "Philippines"),
+    "MYS": ("Malaysia", "Asia and Oceania", "Malaysia"),
+    "TWN": ("Taiwan", "Asia and Oceania", "Taiwan"),
+    "THA": ("Thailand", "Asia and Oceania", "Thailand"),
+    "COL": ("Colombia", "Americas", "Colombia"),
+    "PER": ("Peru", "Americas", "Peru"),
+    "URY": ("Uruguay", "Americas", "Uruguay"),
+    "KEN": ("Kenya", "Africa and Middle East", "Kenya"),
+    "EGY": ("Egypt", "Africa and Middle East", "Egypt"),
+    "NGA": ("Nigeria", "Africa and Middle East", "Nigeria"),
+    "ZAF": ("South Africa", "Africa and Middle East", "South Africa"),
+    "GHA": ("Ghana", "Africa and Middle East", "Ghana"),
+    "ETH": ("Ethiopia", "Africa and Middle East", "Ethiopia"),
+    "TUR": ("Turkey", "Africa and Middle East", "Turkey"),
+    "IRN": ("Iran", "Africa and Middle East", "Iran"),
+    "ISR": ("Israel", "Africa and Middle East", "Israel"),
 }
+REGION_ORDER = ["Europe", "Americas", "Africa and Middle East", "Asia and Oceania"]
 
 
 def r(x, nd):
@@ -84,7 +102,8 @@ def main():
     top1 = top1[top1.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
 
     out = []
-    for iso, (name, region, fraser_name) in COUNTRIES.items():
+    ordered = sorted(COUNTRIES.items(), key=lambda kv: REGION_ORDER.index(kv[1][1]))
+    for iso, (name, region, fraser_name) in ordered:
         def col(series, key, nd):
             return [r(series.get((key, y)), nd) for y in years]
 
