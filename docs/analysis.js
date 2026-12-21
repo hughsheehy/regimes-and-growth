@@ -337,6 +337,10 @@
   }
 
   // ---------- before and after a change of model ----------
+  // Major oil and gas exporters: their income follows the oil price far more
+  // than any model, so they are left out of the before-and-after comparisons
+  // (as growth studies such as Mankiw, Romer and Weil 1992 leave them out).
+  const OIL = new Set(["SAU", "KWT", "QAT", "ARE", "BHR", "OMN", "IRQ", "IRN", "LBY", "DZA", "NGA", "AGO", "GNQ", "GAB", "COG", "VEN", "TTO", "YEM", "SDN"]);
   // Each kind of switch: which side of the line a country-year is on.
   // null = not classifiable (no V-Dem figure, or not independent).
   const SWITCHES = {
@@ -354,7 +358,7 @@
   // the comparison countries: those on the old side in t-1 that did not
   // cross at any point from t to t+h.
   function switchEvents(data, opts) {
-    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true } = opts;
+    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true, dropOil = true } = opts;
     const S = SWITCHES[kind];
     const y0 = data.years[0], n = data.years.length;
     const C = data.countries;
@@ -368,6 +372,7 @@
     });
     const events = [];
     C.forEach((c, ci) => {
+      if (dropOil && OIL.has(c.iso)) return;
       for (let i = settled; i < n; i++) {
         const yr = y0 + i;
         if (yr < from || yr > to || side[ci][i] !== true) continue;
@@ -384,6 +389,7 @@
           for (let k = 0; k < C.length; k++) {
             if (k === ci || side[k][i - 1] !== false || crossAt[k][i] <= last) continue;
             if (sameRegion && C[k].region !== c.region) continue;
+            if (dropOil && OIL.has(C[k].iso)) continue;
             const a = lny[k][i - 1], b = lny[k][j];
             if (a == null || b == null) continue;
             // similar income at the start: within a factor of exp(match)
@@ -424,7 +430,7 @@
     return { kind, label: S.label, events, series, countries: ids.length };
   }
 
-  const api = { GIVEN, givenIncome, SWITCHES, switchEvents, OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
+  const api = { OIL, GIVEN, givenIncome, SWITCHES, switchEvents, OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
     observations, residuals, analyse, factorEffects };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analysis = api;

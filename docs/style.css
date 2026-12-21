@@ -82,3 +82,5 @@ tbody tr { cursor: pointer; }
 #countries details.region summary { cursor: pointer; font-size: 0.88rem; color: var(--muted); }
 #countries .region-list { padding: 0.2rem 0 0.4rem 1rem; }
 #country-search { margin-left: 0.5rem; padding: 3px 8px; font: inherit; font-size: 0.88rem; }
+
+.lede-given { margin: 0.7rem 0 0; }
