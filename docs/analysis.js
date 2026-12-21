@@ -42,8 +42,10 @@
   // "expected" adjustment allows for (poorer or less healthy countries catch up).
   const OUTCOMES = {
     income: { series: "gdppc", maxGap: 1, change: (a, b, n) => (100 * Math.log(b / a)) / n, level: (a) => Math.log(a), skipFactors: [] },
-    life: { series: "life", maxGap: 5, change: (a, b, n) => (10 * (b - a)) / n, level: (a) => a, skipFactors: ["life"] },
-    hdi: { series: "hdi", maxGap: 5, change: (a, b, n) => (1000 * (b - a)) / n, level: (a) => a, skipFactors: ["life"] },
+    // band: compare with countries in the same band of starting level rather
+    // than along a straight line, because gains rise and then fall with level
+    life: { series: "life", maxGap: 5, change: (a, b, n) => (10 * (b - a)) / n, level: (a) => a, band: 5, skipFactors: ["life"] },
+    hdi: { series: "hdi", maxGap: 5, change: (a, b, n) => (1000 * (b - a)) / n, level: (a) => a, band: 0.1, skipFactors: ["life"] },
   };
 
   // One observation per pair of consecutive published figures at most maxGap
@@ -62,7 +64,7 @@
         for (let k = 1; k <= O.maxGap && y + k <= to; k++) if (v[y + k - y0] != null) { y2 = y + k; break; }
         if (y2 == null) continue;
         const m = classify(c, y - y0 - lag);
-        if (m != null) obs.push({ c: ci, year: y, g: O.change(a, v[y2 - y0], y2 - y), lny: O.level(a), m, w: y2 - y });
+        if (m != null) obs.push({ c: ci, year: y, g: O.change(a, v[y2 - y0], y2 - y), lny: O.level(a), band: O.band ? Math.floor(a / O.band) : null, m, w: y2 - y });
         y = y2 - 1; // next interval starts where this one ends
       }
     });
@@ -73,6 +75,7 @@
   // year fixed effects plus starting level, by Frisch-Waugh (demean within year), weighted.
   function residuals(obs) {
     const byYear = new Map();
+    if (obs.length && obs[0].band != null) return residualsBanded(obs);
     obs.forEach((o) => {
       let s = byYear.get(o.year);
       if (!s) byYear.set(o.year, (s = { w: 0, g: 0, x: 0 }));
@@ -91,6 +94,30 @@
     const e = new Float64Array(obs.length);
     for (let k = 0; k < obs.length; k++) e[k] = gt[k] - beta * xt[k];
     return { e, beta };
+  }
+
+  // Year effects plus starting-level band effects, weighted, by alternating
+  // demeaning until it settles.
+  function residualsBanded(obs) {
+    const n = obs.length, e = new Float64Array(n), w = new Float64Array(n);
+    const ky = new Int32Array(n), kb = new Int32Array(n);
+    let yMin = Infinity, bMin = Infinity;
+    for (const o of obs) { if (o.year < yMin) yMin = o.year; if (o.band < bMin) bMin = o.band; }
+    let ny = 0, nb = 0;
+    obs.forEach((o, k) => {
+      e[k] = o.g; w[k] = o.w; ky[k] = o.year - yMin; kb[k] = o.band - bMin;
+      if (ky[k] >= ny) ny = ky[k] + 1; if (kb[k] >= nb) nb = kb[k] + 1;
+    });
+    const pass = (K, m) => {
+      const s = new Float64Array(m), t = new Float64Array(m);
+      for (let k = 0; k < n; k++) { s[K[k]] += w[k] * e[k]; t[K[k]] += w[k]; }
+      let moved = 0;
+      for (let j = 0; j < m; j++) { if (t[j]) { s[j] /= t[j]; if (Math.abs(s[j]) > moved) moved = Math.abs(s[j]); } }
+      for (let k = 0; k < n; k++) e[k] -= s[K[k]];
+      return moved;
+    };
+    for (let it = 0; it < 100; it++) if (Math.max(pass(ky, ny), pass(kb, nb)) < 1e-4) break;
+    return { e, beta: null };
   }
 
   function meansByModel(obs, values) {

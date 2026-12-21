@@ -38,9 +38,7 @@
       noun: "gain in life expectancy", short: "Life expectancy gain", did: "gained", period: "period", unit: "years of life expectancy per decade", u: "yr/decade", rawUnit: "years per decade", raw: (v) => fmt1(v) + " yr",
       gap: (v) => `${fmt1(Math.abs(v))} years of life expectancy per decade ${v > 0 ? "more" : "less"}`,
       levelEach: "how long people already lived in each country", levelThe: "how long people already lived there",
-      catchUp: (b) => b < 0
-        ? `Countries where lives were short gained faster here, so the expected gain is higher where life expectancy starts below the typical country's: starting with 10 more years of life expectancy means an expected gain about ${fmt1(-b * 10)} years per decade smaller.`
-        : `Countries where lives were already long gained slightly faster here: starting with 10 more years of life expectancy means an expected gain about ${fmt1(b * 10)} years per decade larger.`,
+      catchUp: () => `Gains depend a lot on where a country starts: they are largest where lives are short and small where lives are already long, and not along a straight line. So each country is compared with countries whose life expectancy started in the same five-year band (for example 60 to 65) in the same years.`,
       example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
       title: "How did life expectancy change under each model?", faster: "faster or slower gains in life expectancy",
@@ -50,9 +48,7 @@
       noun: "gain in human development", short: "HDI gain", did: "gained", period: "period", unit: "HDI points per decade", u: "pt/decade", rawUnit: "HDI points per decade", raw: (v) => fmt1(v),
       gap: (v) => `${fmt1(Math.abs(v))} HDI points per decade ${v > 0 ? "more" : "less"}`,
       levelEach: "how developed each country already was", levelThe: "how developed the country already was",
-      catchUp: (b) => b < 0
-        ? `Less developed countries gained faster here, so the expected gain is higher for a country below the typical one: starting 10 HDI points higher means an expected gain about ${fmt1(-b * 0.1)} points per decade smaller.`
-        : `More developed countries gained slightly faster here: starting 10 HDI points higher means an expected gain about ${fmt1(b * 0.1)} points per decade larger.`,
+      catchUp: () => `Gains rise and then fall with the starting level: they are fastest for countries between about 30 and 60, and slower at the bottom and near the top, where there is less room left to rise. So each country is compared with countries that started in the same ten-point band (for example 60 to 70) in the same years, rather than along a straight line.`,
       example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
       what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
       title: "How did human development change under each model?", faster: "faster or slower gains in human development",
