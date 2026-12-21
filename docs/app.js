@@ -1,7 +1,7 @@
 /* global d3, Analysis */
 (async function () {
   "use strict";
-  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
+  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, givenIncome, GIVEN, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
 
   const data = await (await fetch("data.json")).json();
   const Y0 = data.years[0];
@@ -13,7 +13,7 @@
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
     sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false, horizon: "year",
-    outcome: "income", linesMode: "level", switchKind: "to_dem", switchCompare: "region",
+    outcome: "income", linesMode: "level", switchKind: "to_dem", switchCompare: "region", givenMeasure: "hedu",
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
@@ -84,6 +84,7 @@
   toSel.on("change", function () { state.to = +this.value; if (state.to <= state.from) { state.from = 1900; fromSel.property("value", 1900); } renderAll(true); });
   d3.select("#outcome").on("change", function () { state.outcome = this.value; renderAll(true); });
   d3.select("#lines-mode").on("change", function () { state.linesMode = this.value; renderLines(); });
+  d3.select("#given-measure").on("change", function () { state.givenMeasure = this.value; renderGiven(); });
   d3.select("#switch-kind").on("change", function () { state.switchKind = this.value; renderSwitch(); });
   d3.select("#switch-compare").on("change", function () { state.switchCompare = this.value; renderSwitch(); });
   d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
@@ -498,6 +499,39 @@
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }
 
+  // ---------- health and education for a given income ----------
+  function renderGiven() {
+    const g = givenIncome(data, { from: state.from, to: state.to, measure: state.givenMeasure });
+    const rows = g.rows.filter((r) => r.n > 0);
+    const fmtV = (v) => signed(v) + " " + (g.unit === "points" ? "pt" : "yr");
+    const W = 960, rowH = 40, m = { t: 10, r: 90, b: 30, l: 290 };
+    const H = m.t + m.b + rows.length * rowH;
+    const lo = d3.min(rows, (r) => r.adjCI[0]), hi = d3.max(rows, (r) => r.adjCI[1]);
+    const x = d3.scaleLinear().domain([Math.min(0, lo), Math.max(0, hi)]).nice().range([m.l, W - m.r]);
+    const y = d3.scaleBand().domain(rows.map((r) => r.key)).range([m.t, H - m.b]).padding(0.35);
+    const svg = d3.select("#given").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)).tickFormat(signed));
+    svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "currentColor").attr("stroke-dasharray", "3 3").attr("opacity", 0.6);
+    const sure = (r) => r.adjCI[0] > 0 || r.adjCI[1] < 0;
+    const row = svg.selectAll("g.row").data(rows).join("g").attr("class", "row").style("opacity", (r) => (sure(r) ? 1 : 0.55));
+    const cy = (r) => y(r.key) + y.bandwidth() / 2;
+    row.append("text").attr("x", m.l - 10).attr("y", (r) => cy(r) - 2).attr("text-anchor", "end").style("font-weight", 600).text((r) => r.label);
+    row.append("text").attr("x", m.l - 10).attr("y", (r) => cy(r) + 12).attr("text-anchor", "end").style("opacity", 0.65)
+      .text((r) => `${fmtInt(r.n)} country-years (every 5th) · ${r.countries} countries`);
+    row.append("rect").attr("x", (r) => Math.min(x(0), x(r.adj))).attr("width", (r) => Math.abs(x(r.adj) - x(0)))
+      .attr("y", (r) => y(r.key)).attr("height", y.bandwidth()).attr("fill", (r) => r.color).attr("opacity", 0.85);
+    row.append("line").attr("x1", (r) => x(r.adjCI[0])).attr("x2", (r) => x(r.adjCI[1])).attr("y1", cy).attr("y2", cy).attr("stroke", "currentColor").attr("stroke-width", 1.4);
+    [0, 1].forEach((j) => row.append("line").attr("x1", (r) => x(r.adjCI[j])).attr("x2", (r) => x(r.adjCI[j]))
+      .attr("y1", (r) => y(r.key) + 4).attr("y2", (r) => y(r.key) + y.bandwidth() - 4).attr("stroke", "currentColor").attr("stroke-width", 1.4));
+    row.append("text").attr("x", (r) => x(Math.max(r.adjCI[1], 0)) + 6).attr("y", (r) => cy(r) + 4).text((r) => fmtV(r.adj));
+    const clear = rows.filter(sure).sort((a, b) => b.adj - a.adj);
+    d3.select("#given-note").text(
+      `${g.label}, ${state.from}–${state.to}, compared with countries of similar income in the same year. ` +
+      (clear.length ? `Clearly different from that comparison: ${clear.map((r) => `${r.label.toLowerCase()} (${fmtV(r.adj)})`).join(", ")}. ` : "No model is clearly different from that comparison. ") +
+      "Faded rows have a range that includes zero. These are associations, not proof of cause.");
+  }
+
   // ---------- before and after a switch ----------
   function renderSwitch() {
     const r = switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to, sameRegion: state.switchCompare === "region" });
@@ -704,7 +738,7 @@
   function renderAll(heavy) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
-    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable();
   }
   recompute();
   renderAll(false);

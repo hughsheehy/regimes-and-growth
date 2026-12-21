@@ -109,6 +109,22 @@
     <details class="note"><summary>Which switches are counted</summary><p id="switch-list"></p></details>
   </section>
 
+  <section class="card" id="given-card">
+    <h2>Health and education for a given income</h2>
+    <p class="note">A different question from growth: for the money a country has, how long do its people live and how much schooling do they get? Every fifth year, each country is compared with countries that had a similar income (within about 28%) in the same year. The bars show how far above or below that comparison each model's countries were. A country counts under the model it had for most of the previous 20 years, because health and schooling build up slowly. Whiskers are 95% intervals from a bootstrap of whole countries.</p>
+    <div class="row">
+      <label>Measure
+        <select id="given-measure">
+          <option value="hedu" selected>Health and education index (0–100)</option>
+          <option value="life">Life expectancy (years)</option>
+          <option value="school">Years of schooling</option>
+        </select>
+      </label>
+    </div>
+    <div id="given" class="chart"></div>
+    <p class="note" id="given-note"></p>
+  </section>
+
   <section class="card" id="factors-card">
     <h2 id="factors-title">Which factors go with faster or slower growth?</h2>
     <p class="note">Each row reads "more of this goes with a faster (right) or slower (left) <span id="factors-noun">growth</span>". The figure is in <span id="factors-unit">points a year</span>, above or below the <a href="#how-to-read">expected figure</a> (the average for the same years, adjusted for the starting level, as above), that goes with one typical step up in the factor (one standard deviation), measured in the year the change is credited to. For example, a positive figure for the top 1% share means that years with <em>more</em> inequality went with faster improvement. Green: clearly positive; red: clearly negative; grey: the 95% range includes zero. Factors are compared one at a time, so they partly stand in for each other: corrupt countries also tend to be less democratic.</p>
@@ -226,6 +242,7 @@
       <li>Life expectancy and HDI gains use the change between two published figures (up to five years apart, as a rate per decade), weighted by the years it covers. They are compared with the average change of the countries in the data over the same years <em>and</em> at a similar starting level: within five-year bands of life expectancy, or ten-point bands of the HDI. A straight-line adjustment, as used for income, does not fit here: HDI gains are fastest in the middle of the scale and slow at both ends, so a straight line over-predicted gains for the countries near the top (mostly market democracies) and under-predicted them for those in the middle (many autocracies). In an earlier version that made market autocracies look clearly better on the HDI; with like-for-like bands the difference disappears.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
+      <li>The health and education view compares levels, not changes, so nothing has to compound. Its index is the HDI without the income part: the geometric mean of the health and education scores, times 100. Each figure is compared with the average for countries in the same year and the same band of log income (0.25 wide, so incomes within about 28%), by year and band effects. Income is held equal this way rather than adjusted along a line, because health and schooling rise steeply with income in poor countries and flatten out in rich ones. It asks which models turned income into longer and better-educated lives, not which made countries richer. Reverse effects are possible here too: healthier, better-schooled people can also sustain a particular kind of government.</li>
       <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers among them, such as oil states in an oil boom, do not set the benchmark. Comparing with countries anywhere rather than in the same region changes some results a lot: market reforms in Africa and Latin America in the 1990s then look much worse, because they are compared with fast-growing Asian economies of similar income.</li>
       <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
       <li>The factor ranking regresses growth versus expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>

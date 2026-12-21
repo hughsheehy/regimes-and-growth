@@ -185,6 +185,15 @@ def main():
             return None
         return (h * ed * inc) ** (1 / 3)
 
+    def health_edu(iso, y):
+        # the HDI without its income part: geometric mean of health and education
+        e, lv = mys.get((iso, y)), life_near(iso, y)
+        if e is None or lv is None or pd.isna(e):
+            return None
+        h = min(max((lv - 20) / (85 - 20), 0), 1)
+        ed = min(max(e / 15, 0), 1)
+        return None if min(h, ed) <= 0 else (h * ed) ** 0.5
+
     out = []
     ordered = sorted(COUNTRIES.items(), key=lambda kv: (REGION_ORDER.index(kv[1][1]), kv[1][0]))
     for iso, (name, region, fraser_name) in ordered:
@@ -216,6 +225,7 @@ def main():
             "top1": col(top1, iso, 1),            # top 1% share of pre-tax income, %
             "school": col(mys, iso, 1),           # mean years of schooling, ages 15-64 (every 5 years)
             "hdi": [r(hdi(iso, y), 3) if y % 5 == 0 else None for y in years],  # 0-1, every 5 years
+            "hedu": [r(health_edu(iso, y), 3) if y % 5 == 0 else None for y in years],  # 0-1, every 5 years
         })
 
     meta = {

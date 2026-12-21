@@ -285,6 +285,57 @@
     });
   }
 
+  // ---------- health and education for a given income ----------
+  // A level comparison, not a change: every fifth year, each country's figure
+  // is set against countries with a similar income (log-income bands of 0.25,
+  // about 28% wide) in the same year. The model is the one the country had for
+  // most of the previous 20 years, because levels like these build up slowly.
+  const GIVEN = {
+    hedu: { label: "Health and education index (0–100)", unit: "points", get: (c, i) => (c.hedu[i] == null ? null : 100 * c.hedu[i]) },
+    life: { label: "Life expectancy (years)", unit: "years", get: (c, i) => c.life[i] },
+    school: { label: "Years of schooling", unit: "years", get: (c, i) => c.school[i] },
+  };
+  function mainModel(c, i, span = 20) {
+    const n = {};
+    let total = 0;
+    for (let k = i - span + 1; k <= i; k++) { const m = classify(c, k); if (m) { n[m] = (n[m] || 0) + 1; total++; } }
+    if (total < span / 2) return null;
+    return Object.entries(n).sort((p, q) => q[1] - p[1])[0][0];
+  }
+  function givenIncome(data, opts) {
+    const { from, to, measure = "hedu", reps = 400, seed = 9 } = opts;
+    const G = GIVEN[measure], y0 = data.years[0];
+    const obs = [];
+    data.countries.forEach((c, ci) => {
+      for (let y = Math.ceil(from / 5) * 5; y <= to; y += 5) {
+        const i = y - y0, v = G.get(c, i), inc = c.gdppc[i];
+        if (v == null || inc == null) continue;
+        const m = mainModel(c, i);
+        if (m) obs.push({ c: ci, year: y, g: v, band: Math.floor(Math.log(inc) / 0.25), lny: Math.log(inc), m, w: 1 });
+      }
+    });
+    const res = residualsBanded(obs);
+    const raw = meansByModel(obs, obs.map((o) => o.g)), adj = meansByModel(obs, res.e);
+    const byC = new Map();
+    obs.forEach((o) => { if (!byC.has(o.c)) byC.set(o.c, []); byC.get(o.c).push(o); });
+    const ids = [...byC.keys()], rand = rng(seed);
+    const draws = {};
+    MODELS.forEach((m) => { draws[m.key] = []; });
+    for (let b = 0; b < reps; b++) {
+      const sample = [];
+      for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
+      const ma = meansByModel(sample, residualsBanded(sample).e);
+      for (const k in ma) draws[k].push(ma[k]);
+    }
+    const rows = MODELS.map((m) => {
+      const mine = obs.filter((o) => o.m === m.key);
+      const d = draws[m.key].sort((p, q) => p - q);
+      return { key: m.key, label: m.label, color: m.color, n: mine.length, countries: new Set(mine.map((o) => o.c)).size,
+        raw: raw[m.key] ?? null, adj: adj[m.key] ?? null, adjCI: [quantile(d, 0.025), quantile(d, 0.975)] };
+    });
+    return { measure, label: G.label, unit: G.unit, obs, residual: res.e, rows };
+  }
+
   // ---------- before and after a change of model ----------
   // Each kind of switch: which side of the line a country-year is on.
   // null = not classifiable (no V-Dem figure, or not independent).
@@ -373,7 +424,7 @@
     return { kind, label: S.label, events, series, countries: ids.length };
   }
 
-  const api = { SWITCHES, switchEvents, OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
+  const api = { GIVEN, givenIncome, SWITCHES, switchEvents, OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
     observations, residuals, analyse, factorEffects };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analysis = api;
