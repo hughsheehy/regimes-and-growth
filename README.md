@@ -22,8 +22,14 @@ public data and changes how it is done:
   that resamples whole countries.
 - **No filled-in years.** Growth is only counted between two years that both
   have a published income figure.
-- **Growth credited to the year before by default,** so a crisis that brings
-  down a government is not blamed on its successor.
+- **Growth credited to the model at the start of each year by default,** so a
+  crisis that brings down a government is not blamed on its successor.
+- **Compared with the same-year average.** Each country-year's growth is
+  measured against the average growth of all countries in that year, so world
+  booms, wars and slumps do not count for or against any model.
+- **Suffrage coding explained.** V-Dem counts the United States and United
+  Kingdom as electoral autocracies before universal suffrage; the page says
+  so in the method notes and in the hover text.
 - **All models reported** in the summary, not a selection.
 - **Countries chosen by a rule, not by hand:** every country with Maddison
   income for at least 70 of the years 1950–2022 and a V-Dem record, 146 in
@@ -31,11 +37,14 @@ public data and changes how it is done:
   life expectancy, the top 1% income share, and a
   ranking of which factors go with growth, across countries or within each
   country over time.
-- **Three outcomes to explain:** growth of income per person, gains in life
-  expectancy, and gains in a historical human development index. The index
-  follows Prados de la Escosura's formula (health, education and income) but
-  leaves out his democracy component, which would make the comparison of
-  regimes circular.
+- **Income growth, and what income bought.** Growth is compared for income
+  per person only. Health and education are compared at the same income
+  rather than as gains, because gains depend so much on when and where a
+  country started. The measures are life expectancy, years of schooling, and
+  a historical human development index, whole or without its income part.
+  The index follows Prados de la Escosura's formula (health, education and
+  income) but leaves out his democracy component, which would make the
+  comparison of regimes circular.
 - **Actual income in the curves,** in 2011 dollars, with the multiple of the
   first year, life expectancy and the HDI as alternatives.
 
@@ -47,15 +56,21 @@ The page leads with three findings, each with one chart and fixed methods:
    than the average of all countries in the same year; no single model is
    clearly ahead on its own.
 2. Before and after a switch of model, the signs are weak: becoming a
-   democracy is followed by higher income and leaving a market economy by
-   lower income, but neither is clear of chance in the main version.
+   democracy is followed by higher income and moving from a market economy to
+   a mixed one by lower income, but neither is clear of chance. Only 5 of the
+   54 moves away from a market economy went to a state-run economy, too few
+   to measure on their own.
 3. Models differ in what income bought: for the same income, people lived
-   longer in market democracies and in state-run autocracies.
+   longer in market democracies and in state-run autocracies. Taken together,
+   democracies came out about 2 years ahead of autocracies in life
+   expectancy, with similar clear gaps in schooling and the HDI.
 
 A table in the method notes shows how each finding changes under the
 alternative choices that were tried. Further charts are in a collapsed
 "More charts" section. It includes a chart of Ireland against the United Kingdom, 1842–1913,
-from Andersson and Lennard's Irish estimates and Maddison.
+from Andersson and Lennard's Irish estimates and Maddison. Ireland's GDP
+since about 2000 is inflated by multinationals' profits; the page notes this
+but uses the published figures.
 
 ## Data
 
