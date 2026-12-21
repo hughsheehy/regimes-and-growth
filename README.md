@@ -1,4 +1,4 @@
-# Income, regime and economic model, 1900–2022
+# Income, regime and economic model, 1900–2025
 
 An interactive page about how income per person grew in 49 countries under
 different political and economic models, and which factors go with faster or
@@ -42,6 +42,7 @@ public data and changes how it is done:
 | What | Source | Licence |
 |---|---|---|
 | GDP per person | [Maddison Project Database 2023](https://doi.org/10.34894/INZBF2), Bolt and van Zanden (2024) | CC BY 4.0 |
+| GDP per person growth, 2023–2025 | [World Bank WDI](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD) (PPP, constant prices), chained onto Maddison's 2022 level | CC BY 4.0 |
 | Regime, liberal democracy, state ownership, corruption, independence | [V-Dem v16](https://v-dem.net/data/the-v-dem-dataset/), Coppedge et al. (2026) | CC BY-SA 4.0 |
 | Economic freedom | [Economic Freedom of the World 2026](https://efotw.org/dataset/), Gwartney, Lawson, Murphy and Mitchell, Fraser Institute | free, with citation |
 | Life expectancy | Riley (2005), Zijdeman et al. (2015), HMD, UN WPP 2024, via [Our World in Data](https://ourworldindata.org/grapher/life-expectancy) | CC BY 4.0 |

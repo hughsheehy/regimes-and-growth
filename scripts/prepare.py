@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "raw"
 OUT = ROOT / "docs" / "data.json"
 
-FIRST, LAST = 1900, 2024  # Maddison stops in 2022; V-Dem and Fraser run later
+FIRST, LAST = 1900, 2025  # Maddison stops in 2022 (extended with World Bank growth); V-Dem runs to 2025
 
 # ISO code -> (display name, region, name in Fraser's 1950-65 sheet)
 COUNTRIES = {
@@ -82,6 +82,22 @@ def main():
 
     mad = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
     mad = mad[mad.countrycode.isin(COUNTRIES)].set_index(["countrycode", "year"]).gdppc
+    mad_last = int(mad.reset_index().year.max())
+
+    # After Maddison's last year, carry each country's income forward with the
+    # World Bank's growth in GDP per person (PPP, constant prices). Only growth
+    # rates are used, so the level stays on Maddison's 2011-dollar scale.
+    _, wb_rows = json.load(open(RAW / "wb_gdppc.json"))
+    wb = {(r["countryiso3code"], int(r["date"])): r["value"] for r in wb_rows if r["value"] is not None}
+    extra = {}
+    for iso in COUNTRIES:
+        base, ref = mad.get((iso, mad_last)), wb.get((iso, mad_last))
+        if base is None or pd.isna(base) or ref is None:
+            continue
+        for y in range(mad_last + 1, LAST + 1):
+            if (iso, y) in wb:
+                extra[(iso, y)] = base * wb[(iso, y)] / ref
+    mad = pd.concat([mad, pd.Series(extra, name="gdppc").rename_axis(["countrycode", "year"])]).sort_index()
 
     vcols = ["country_text_id", "year", "v2x_libdem", "v2x_regime", "v2clstown_osp",
              "v2x_corr", "v2svindep"]
@@ -169,10 +185,12 @@ def main():
         "first": FIRST,
         "last": LAST,
         "lastIncome": int(mad.reset_index().year.max()),
+        "maddisonLast": mad_last,
         "sources": {
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
             "life": "Life expectancy: Riley (2005), Zijdeman et al. (2015), HMD, UN WPP (2024), via Our World in Data",
+            "wb": "From 2023: Maddison 2022 carried forward with World Bank growth in GDP per person, PPP constant prices (NY.GDP.PCAP.PP.KD); none for Cuba, Taiwan or Venezuela",
             "school": "Mean years of schooling: Barro and Lee (2015), Lee and Lee (2016), via Our World in Data",
             "hdi": "Historical HDI built from life expectancy, schooling and Maddison income with Prados de la Escosura's formula, without his freedom index",
             "top1": "Top 1% pre-tax income share: World Inequality Database (2026), via Our World in Data",

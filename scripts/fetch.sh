@@ -22,3 +22,6 @@ for g in life-expectancy income-share-top-1-before-tax-wid mean-years-of-schooli
 done
 
 ls -la
+
+# World Bank GDP per person (PPP, constant prices), used only for growth after 2022
+curl -fL -o wb_gdppc.json "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.PP.KD?date=2018:2026&format=json&per_page=20000"

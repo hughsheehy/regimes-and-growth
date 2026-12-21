@@ -341,7 +341,7 @@
   // figures that is still drawn as a line.
   const LINES = {
     level: { title: "Income per person", series: "gdppc", log: true, gap: 1, fmt: (v) => "$" + fmtInt(v),
-      note: "GDP per person in 2011 international dollars (Maddison), so adjusted for inflation and for price differences between countries. Log scale: equal steps up are equal percentage rises." },
+      note: "GDP per person in 2011 international dollars (Maddison), so adjusted for inflation and for price differences between countries. Dashed after 2022: carried forward with World Bank growth rates. Log scale: equal steps up are equal percentage rises." },
     mult: { title: "Income per person, multiplied since the first year", series: "gdppc", log: true, gap: 1, base: true, fmt: (v) => fmt1(v) + "×",
       note: "Each country's income divided by its own first figure in the period (Maddison, 2011 international dollars). Log scale." },
     life: { title: "Life expectancy at birth", series: "life", log: false, gap: 5, fmt: (v) => fmt1(v) + " yr",
@@ -398,6 +398,7 @@
         const a = s.pts[k - 1], b = s.pts[k];
         if (b.y - a.y > L.gap) continue; // a gap in the source stays a gap
         grp.append("line").attr("x1", x(a.y)).attr("x2", x(b.y)).attr("y1", yS(a.v)).attr("y2", yS(b.v))
+          .attr("stroke-dasharray", L.series === "gdppc" && b.y > data.meta.maddisonLast ? "4 3" : null)
           .attr("stroke", a.m ? MODEL_BY_KEY[a.m].color : "#bbb")
           .attr("stroke-width", state.highlight === s.c.iso ? 3 : 1.6).attr("stroke-linecap", "round");
       }

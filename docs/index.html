@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Income, regime and economic model, 1900–2022</title>
-<meta name="description" content="How income per person grew in 49 countries under different political and economic models, 1900–2022, from Maddison, V-Dem and Fraser data, with uncertainty shown.">
+<title>Income, regime and economic model, 1900–2025</title>
+<meta name="description" content="How income per person grew in 49 countries under different political and economic models, 1900–2025, from Maddison, World Bank, V-Dem and Fraser data, with uncertainty shown.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>Did the economic model or the regime matter for growth? 49 countries, 1900–2022</h1>
+    <h1>Did the economic model or the regime matter for growth? 49 countries, 1900–2025</h1>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
     <div class="outcome-bar">
       <label>What to explain
@@ -108,7 +108,7 @@
     <h2>What goes with being rich, rather than growing fast?</h2>
     <p class="note">The same factors, compared with income per person itself instead of its growth. Each dot is a country in the chosen year; the vertical axis is income (log scale). The figure above each chart is the correlation across all countries with data that year (from −1 to 1). These links are much stronger than the links with growth: institutions and health change slowly, so they show up in where countries have ended up rather than in any one decade's growth. They do not say which way the cause runs: richer countries can also afford cleaner government and better healthcare. Where a series is not published every year (Fraser before 2000, life expectancy and the top 1% share before 1950), each country's latest figure from up to four years earlier is used; hover over a dot to see its year.</p>
     <div class="row">
-      <label class="grow">Year <input type="range" id="lyear" min="1900" max="2022" value="2019"> <strong id="lyear-label">2019</strong></label>
+      <label class="grow">Year <input type="range" id="lyear" min="1900" max="2025" value="2019"> <strong id="lyear-label">2019</strong></label>
     </div>
     <div id="levels" class="small-multiples levels"></div>
     <h3>How strong each link has been over time</h3>
@@ -122,7 +122,7 @@
     <p class="note">Up: more democratic (V-Dem liberal democracy index). Right: less state ownership of the economy (V-Dem, 0 = the state owns almost everything, 4 = very little). The dashed lines are the cut-offs between state-run, mixed and market economies. Dot size is income per person.</p>
     <div class="row">
       <button type="button" id="play">▶ Play</button>
-      <label class="grow">Year <input type="range" id="year" min="1900" max="2024" value="2022"> <strong id="year-label">2022</strong></label>
+      <label class="grow">Year <input type="range" id="year" min="1900" max="2025" value="2025"> <strong id="year-label">2025</strong></label>
       <label>Colour by
         <select id="compass-colour">
           <option value="model" selected>Model</option>
@@ -175,7 +175,7 @@
     <h2>How it is built, and what it does not say</h2>
     <h3>Sources</h3>
     <ul>
-      <li><strong>Income:</strong> GDP per person from the <a href="https://doi.org/10.34894/INZBF2">Maddison Project Database 2023</a> (Bolt and van Zanden 2024), in 2011 international dollars. It ends in 2022. Licence CC BY 4.0.</li>
+      <li><strong>Income:</strong> GDP per person from the <a href="https://doi.org/10.34894/INZBF2">Maddison Project Database 2023</a> (Bolt and van Zanden 2024), in 2011 international dollars. It ends in 2022. For 2023 to 2025 each country's 2022 figure is carried forward with the World Bank's growth in GDP per person (<a href="https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD">NY.GDP.PCAP.PP.KD</a>, PPP at constant prices), so only the World Bank's growth rates are used, not its levels; these years are drawn dashed in the line chart. The World Bank has no figures for Cuba, Taiwan or Venezuela, so they stop in 2022. Recent World Bank figures are still revised, and 2025 is the least settled. Licence CC BY 4.0.</li>
       <li><strong>Political regime, state ownership, corruption, independence:</strong> <a href="https://v-dem.net/data/the-v-dem-dataset/">V-Dem v16</a> (Coppedge et al. 2026): Regimes of the World (<code>v2x_regime</code>), liberal democracy (<code>v2x_libdem</code>), state ownership of the economy (<code>v2clstown_osp</code>), political corruption (<code>v2x_corr</code>) and independent statehood (<code>v2svindep</code>). Licence CC BY-SA 4.0.</li>
       <li><strong>Life expectancy at birth:</strong> <a href="https://ourworldindata.org/grapher/life-expectancy">Our World in Data</a>, combining Riley (2005), Zijdeman et al. (2015, Clio Infra), the Human Mortality Database and UN World Population Prospects 2024. Before 1950 many countries have a figure only every five or ten years. Licence CC BY 4.0.</li>
       <li><strong>Inequality:</strong> share of pre-tax national income going to the top 1%, from the <a href="https://wid.world/">World Inequality Database</a> via <a href="https://ourworldindata.org/grapher/income-share-top-1-before-tax-wid">Our World in Data</a>, without WID's extrapolated years. Long series for the United States, France, Finland, Ireland, Sweden and a few others; many countries only from the 1980s or 2000s.</li>
