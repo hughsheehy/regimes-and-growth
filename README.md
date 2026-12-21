@@ -61,6 +61,7 @@ alternative choices that were tried. Further charts are in a collapsed
 | What | Source | Licence |
 |---|---|---|
 | GDP per person | [Maddison Project Database 2023](https://doi.org/10.34894/INZBF2), Bolt and van Zanden (2024) | CC BY 4.0 |
+| Ireland's GDP per person growth, 1900–1912 | Andersson and Lennard (2019), "Irish GDP between the Famine and the First World War", *European Review of Economic History* 23(1), table B1, transcribed in `data/ireland_gdppc_1842_1913.csv`, chained onto Maddison's 1913 level | cited from the published paper |
 | GDP per person growth, 2023–2025 | [World Bank WDI](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD) (PPP, constant prices), chained onto Maddison's 2022 level | CC BY 4.0 |
 | Regime, liberal democracy, state ownership, corruption, independence | [V-Dem v16](https://v-dem.net/data/the-v-dem-dataset/), Coppedge et al. (2026) | CC BY-SA 4.0 |
 | Economic freedom | [Economic Freedom of the World 2026](https://efotw.org/dataset/), Gwartney, Lawson, Murphy and Mitchell, Fraser Institute | free, with citation |

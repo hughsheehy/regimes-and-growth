@@ -136,6 +136,18 @@ def main():
                 extra[(iso, y)] = base * wb[(iso, y)] / ref
     mad = pd.concat([mad, pd.Series(extra, name="gdppc").rename_axis(["countrycode", "year"])]).sort_index()
 
+    # Ireland has no Maddison figure between 1913 and 1921 and only one before
+    # 1913. Fill the years from FIRST to 1912 with Andersson and Lennard's annual
+    # series, chained to Maddison's 1913 level (only its growth is used).
+    irl = pd.read_csv(ROOT / "data" / "ireland_gdppc_1842_1913.csv", comment="#").set_index("year").gdppc_1913_pounds
+    irl_filled = []
+    if "IRL" in COUNTRIES and ("IRL", 1913) in mad.index:
+        k = float(mad.loc[("IRL", 1913)]) / irl[1913]
+        have = {y for (c, y), v in mad.items() if c == "IRL" and pd.notna(v)}
+        add = {("IRL", y): irl[y] * k for y in range(FIRST, 1913) if y in irl.index and y not in have}
+        irl_filled = sorted(y for _, y in add)
+        mad = pd.concat([mad.dropna(), pd.Series(add, name="gdppc").rename_axis(["countrycode", "year"])]).sort_index()
+
     vcols = ["country_text_id", "year", "v2x_libdem", "v2x_regime", "v2clstown_osp",
              "v2x_corr", "v2svindep"]
     vdem = pd.read_csv(RAW / "V-Dem-CY-Full+Others-v16.csv", usecols=vcols, low_memory=False)
@@ -233,6 +245,7 @@ def main():
         "last": LAST,
         "lastIncome": int(mad.reset_index().year.max()),
         "maddisonLast": mad_last,
+        "irlFilled": irl_filled,
         "sources": {
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
