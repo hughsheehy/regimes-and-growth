@@ -158,12 +158,12 @@
 
   // Factors compared against growth. sign: which way is "more" of the label.
   const FACTORS = [
-    { key: "libdem", label: "Liberal democracy", source: "V-Dem", get: (c, i) => c.libdem[i] },
-    { key: "stown", label: "Private ownership (less state ownership)", source: "V-Dem", get: (c, i) => c.stown[i] },
-    { key: "corr", label: "Corruption", source: "V-Dem", get: (c, i) => c.corr[i] },
-    { key: "efw", label: "Economic freedom (Fraser, 1970 on)", source: "Fraser", get: (c, i) => c.efw[i] },
-    { key: "life", label: "Life expectancy", source: "OWID", get: (c, i) => c.life[i] },
-    { key: "top1", label: "Top 1% share of income", source: "WID", get: (c, i) => c.top1[i] },
+    { key: "libdem", label: "More democracy (liberal democracy index)", source: "V-Dem", get: (c, i) => c.libdem[i] },
+    { key: "stown", label: "Less state ownership of the economy", source: "V-Dem", get: (c, i) => c.stown[i] },
+    { key: "corr", label: "More corruption", source: "V-Dem", get: (c, i) => c.corr[i] },
+    { key: "efw", label: "More economic freedom (Fraser, 1970 on)", source: "Fraser", get: (c, i) => c.efw[i] },
+    { key: "life", label: "Longer life expectancy", source: "OWID", get: (c, i) => c.life[i] },
+    { key: "top1", label: "Higher top 1% share of income (more inequality)", source: "WID", get: (c, i) => c.top1[i] },
   ];
 
   // Points of growth above expected that go with one standard deviation more of
