@@ -67,3 +67,5 @@ tbody tr { cursor: pointer; }
 .lede-list i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 .lede-list .unclear { opacity: 0.6; }
 .lede-list .range { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
+.how-to-read { font-size: 0.9rem; background: color-mix(in srgb, var(--accent) 7%, transparent); border-left: 3px solid var(--accent); border-radius: 4px; padding: 8px 12px; margin: 12px 0 4px; }
+.list-head { font-size: 0.88rem; color: var(--muted); margin: 10px 0 0; }

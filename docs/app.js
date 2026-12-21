@@ -148,12 +148,17 @@
     const lead = clear.length === 0
       ? "no political or economic model stands out: every difference is small enough to be chance."
       : `only ${clear.length === 1 ? "one thing stands out" : "a few things stand out"}: ${said.join(", and ")}. For every other model the difference is small enough to be chance.`;
+    // Example uses the clearest finding, or else the largest gap.
+    const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
     const list = rows.slice().sort((a, b) => b.adj - a.adj).map((r) =>
       `<li class="${isClear(r) ? "clear" : "unclear"}"><i style="background:${r.color}"></i>${r.label}: <strong>${signed(r.adj)}</strong> <span class="range">(likely between ${signed(r.adjCI[0])} and ${signed(r.adjCI[1])})</span></li>`).join("");
     d3.select("#lede").html(
       `From ${state.from} to ${state.to}, once you allow for the period and how rich each country already was, ${lead}` +
+      `<div class="how-to-read"><strong>How to read the figures.</strong> Each is a gap between two growth rates, in percentage points a year: what a country actually grew, minus what was expected for a country that rich in that year (the average of all 32 countries that year, adjusted for income). ` +
+      `For example, if a country like that would normally have grown <strong>2.0%</strong> a year and it grew <strong>${fmt1(2 + ex.adj)}%</strong>, the figure is <strong>${signed(ex.adj)}</strong>. It is not a percentage of income or of the average.</div>` +
+      `<p class="list-head">Points of growth a year, versus expected:</p>` +
       `<ul class="lede-list">${list}</ul>` +
-      `<span class="note">Points of annual growth above or below what was expected for a country with that income in that year: +0.5 means growing half a percent a year faster. The range is where the true figure most likely lies (95%); greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across 32 countries, not proof of cause.</span>`);
+      `<span class="note">The range is where the true figure most likely lies (95%). Greyed rows have a range that includes zero, so the data cannot tell them apart from average. These are associations across 32 countries, not proof of cause.</span>`);
   }
 
   // ---------- factor indicators and ranking ----------
