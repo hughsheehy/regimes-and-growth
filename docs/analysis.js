@@ -316,6 +316,9 @@
     hedu: { label: "Health and education index (0–100)", unit: "points", get: (c, i) => (c.hedu[i] == null ? null : 100 * c.hedu[i]) },
     life: { label: "Life expectancy (years)", unit: "years", get: (c, i) => c.life[i] },
     school: { label: "Years of schooling", unit: "years", get: (c, i) => c.school[i] },
+    // the whole index; a third of it is income, so at the same income it
+    // mostly reflects health and education
+    hdi: { label: "Human development index, whole (0–100)", unit: "points", get: (c, i) => (c.hdi[i] == null ? null : 100 * c.hdi[i]) },
   };
   function mainModel(c, i, span = 20) {
     const n = {};
@@ -342,21 +345,26 @@
     const byC = new Map();
     obs.forEach((o) => { if (!byC.has(o.c)) byC.set(o.c, []); byC.get(o.c).push(o); });
     const ids = [...byC.keys()], rand = rng(seed);
-    const draws = {};
+    const draws = {}, gDraws = { dem: [], aut: [], gap: [] };
     MODELS.forEach((m) => { draws[m.key] = []; });
     for (let b = 0; b < reps; b++) {
       const sample = [];
       for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
-      const ma = meansByModel(sample, residualsBanded(sample).e);
+      const re = residualsBanded(sample).e;
+      const ma = meansByModel(sample, re);
       for (const k in ma) draws[k].push(ma[k]);
+      const gm = groupMeans(sample, re);
+      for (const k in gm) gDraws[k].push(gm[k]);
     }
+    const gp = groupMeans(obs, res.e), groups = {};
+    for (const k in gp) { const t = gDraws[k].sort((p, q) => p - q); groups[k] = { v: gp[k], ci: [quantile(t, 0.025), quantile(t, 0.975)] }; }
     const rows = MODELS.map((m) => {
       const mine = obs.filter((o) => o.m === m.key);
       const d = draws[m.key].sort((p, q) => p - q);
       return { key: m.key, label: m.label, color: m.color, n: mine.length, countries: new Set(mine.map((o) => o.c)).size,
         raw: raw[m.key] ?? null, adj: adj[m.key] ?? null, adjCI: [quantile(d, 0.025), quantile(d, 0.975)] };
     });
-    return { measure, label: G.label, unit: G.unit, obs, residual: res.e, rows };
+    return { measure, label: G.label, unit: G.unit, obs, residual: res.e, rows, groups };
   }
 
   // ---------- before and after a change of model ----------

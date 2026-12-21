@@ -86,7 +86,6 @@
   fromSel.property("value", state.from); toSel.property("value", state.to);
   fromSel.on("change", function () { state.from = +this.value; if (state.to <= state.from) { state.to = LAST_INCOME; toSel.property("value", state.to); } renderAll(true); });
   toSel.on("change", function () { state.to = +this.value; if (state.to <= state.from) { state.from = 1900; fromSel.property("value", 1900); } renderAll(true); });
-  d3.select("#outcome").on("change", function () { state.outcome = this.value; renderAll(true); });
   d3.select("#lines-mode").on("change", function () { state.linesMode = this.value; renderLines(); });
   d3.select("#given-measure").on("change", function () { state.givenMeasure = this.value; renderGiven(); });
   d3.select("#switch-kind").on("change", function () { state.switchKind = this.value; renderSwitch(); });
@@ -220,11 +219,13 @@
     const f3 = gl.length
       ? `For the same income in the same year, people lived about ${list(gl.map((r) => `${fmt1(Math.abs(r.adj))} years ${r.adj > 0 ? "longer" : "less"} in ${PLURAL[r.key]}`))}.`
       : "No model clearly differed in life expectancy for a given income.";
+    const LG = givenLife.groups;
+    const f3b = LG ? ` Taken together, democracies came out about ${fmt1(Math.abs(LG.gap.v))} years ${LG.gap.v >= 0 ? "ahead of" : "behind"} autocracies (likely between ${fmt1(LG.gap.ci[0])} and ${fmt1(LG.gap.ci[1])}).` : "";
     d3.select("#lede").html(
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
       `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
-      `<li><strong>Where they differ is what income bought.</strong> ${f3} <a href="#given-card">Details</a></li></ol>` +
+      `<li><strong>Where they differ is what income bought.</strong> ${f3}${f3b} <a href="#given-card">Details</a></li></ol>` +
       `<p class="caveat">All three are associations from history: countries do not pick their model at random. A table in the <a href="#method">method notes</a> shows how much each finding depends on the method.</p>`);
   }
 
@@ -535,8 +536,13 @@
     [0, 1].forEach((j) => row.append("line").attr("x1", (r) => x(r.adjCI[j])).attr("x2", (r) => x(r.adjCI[j]))
       .attr("y1", (r) => y(r.key) + 4).attr("y2", (r) => y(r.key) + y.bandwidth() - 4).attr("stroke", "currentColor").attr("stroke-width", 1.4));
     row.append("text").attr("x", (r) => x(Math.max(r.adjCI[1], 0)) + 6).attr("y", (r) => cy(r) + 4).text((r) => fmtV(r.adj));
+    const G = g.groups, s2 = (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1); };
+    const unitW = g.unit === "points" ? "points" : "years";
+    const gs = (k) => `${s2(G[k].v)} ${unitW} (likely between ${s2(G[k].ci[0])} and ${s2(G[k].ci[1])})`;
+    d3.select("#given-groups").html(`Taken together, at the same income: democracies <strong>${gs("dem")}</strong>; autocracies ${gs("aut")}; the gap between them ${gs("gap")}${clearCI(G.gap.ci) ? "" : ", which could be zero"}.`);
     const clear = rows.filter(sure).sort((a, b) => b.adj - a.adj);
     d3.select("#given-note").text(
+      (state.givenMeasure === "hdi" ? "A third of the whole index is income, so at the same income it differs mostly through health and education; the health and education index leaves income out altogether. " : "") +
       `${g.label}, ${state.from}–${state.to}, compared with countries of similar income in the same year. ` +
       (clear.length ? `Clearly different from that comparison: ${clear.map((r) => `${r.label.toLowerCase()} (${fmtV(r.adj)})`).join(", ")}. ` : "No model is clearly different from that comparison. ") +
       "Faded rows have a range that includes zero. These are associations, not proof of cause.");

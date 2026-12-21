@@ -63,14 +63,8 @@
   <section class="card" id="growth-card">
     <h2><span class="num">1</span> <span id="bars-title">Did any model grow faster?</span></h2>
     <div class="outcome-bar">
-      <label>Measure
-        <select id="outcome">
-          <option value="income" selected>Growth of income per person</option>
-          <option value="life">Gains in life expectancy</option>
-          <option value="hdi">Gains in human development (HDI, without democracy)</option>
-        </select>
-      </label>
       <p class="note" id="outcome-note"></p>
+      <p class="note">Health and education are in section 3, compared at the same income. Gains in life expectancy or the HDI are not compared here: they depend so much on when and where a country started (medicine made the same climb far faster after 1950) that they say little about the model.</p>
     </div>
     <p class="note"><span id="bars-what"></span></p>
     <div id="how-to-read-box"></div>
@@ -105,9 +99,11 @@
           <option value="hedu" selected>Health and education index (0–100)</option>
           <option value="life">Life expectancy (years)</option>
           <option value="school">Years of schooling</option>
+          <option value="hdi">Human development index, whole (0–100)</option>
         </select>
       </label>
     </div>
+    <p class="answer" id="given-groups"></p>
     <div id="given" class="chart"></div>
     <p class="note" id="given-note"></p>
   </section>
@@ -231,7 +227,6 @@
       <li>Growth is the change in log income from one year to the next, only where both years have a figure.</li>
       <li><strong>The same-year average</strong> is the benchmark for income growth: the average growth of all the countries in the data in that same year. It takes out the era (wars, the Depression, the post-war boom, 2008) without anything more elaborate. An earlier version also adjusted for each country's starting income; it was dropped because, if a model helped make countries rich, that adjustment takes away its credit. The robustness table shows what it and other benchmarks give.</li>
       <li id="hdi-note"><strong>* The human development index (HDI)</strong> is a composite, built here the way Leandro Prados de la Escosura builds his historical index (<em>Human Development and the Path to Freedom</em>, 2022) but with one part left out. It is the geometric mean of three scores, each from 0 to 1: health, life expectancy scaled between 20 and 85 years; education, mean years of schooling scaled between 0 and 15; income, the log of GDP per person scaled between $100 and $47,000 at 1990 prices (converted to Maddison's 2011 dollars). It is shown multiplied by 100, every five years, where all three parts exist. Prados de la Escosura's "augmented" version, published by Our World in Data, adds a fourth score, V-Dem's liberal democracy index: that would make democracies score higher by construction, which is circular on a page that compares regimes, so it is left out here. The index still contains income and life expectancy, so it overlaps with both of the other outcomes; a geometric mean also means a low score on one part pulls the whole index down more than an average would. This is a reconstruction, not his published series.</li>
-      <li>Life expectancy and HDI gains use the change between two published figures (up to five years apart, as a rate per decade), weighted by the years it covers. They are compared with the average change of the countries in the data over the same years <em>and</em> at a similar starting level: within five-year bands of life expectancy, or ten-point bands of the HDI. A straight-line adjustment, as used for income, does not fit here: HDI gains are fastest in the middle of the scale and slow at both ends, so a straight line over-predicted gains for the countries near the top (mostly market democracies) and under-predicted them for those in the middle (many autocracies). In an earlier version that made market autocracies look clearly better on the HDI; with like-for-like bands the difference disappears.</li>
       <li>By default each year's growth is credited to the model the country had at the start of the year, so that a crisis that topples a government is not blamed on its successor. You can switch to the model at the end of the year or five years earlier.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
       <li>The health and education view compares levels, not changes, so nothing has to compound. Its index is the HDI without the income part: the geometric mean of the health and education scores, times 100. Each figure is compared with the average for countries in the same year and the same band of log income (0.25 wide, so incomes within about 28%), by year and band effects. Income is held equal this way rather than adjusted along a line, because health and schooling rise steeply with income in poor countries and flatten out in rich ones. It asks which models turned income into longer and better-educated lives, not which made countries richer. Reverse effects are possible here too: healthier, better-schooled people can also sustain a particular kind of government.</li>
@@ -240,7 +235,7 @@
       <li>The factor ranking regresses growth versus the benchmark on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
     <h3>How much the findings depend on the choices</h3>
-    <p>Several choices above were made after seeing early results: leaving out oil exporters, comparing switches within the same region, and comparing life expectancy and HDI gains within bands of starting level. Each fixed a comparison that was plainly unfair, but changing methods after seeing results can steer the answer, so this table shows what the alternatives give. Figures are for 1900–2025; * marks a 95% range that excludes zero.</p>
+    <p>Several choices above were made after seeing early results: leaving out oil exporters, comparing switches within the same region and dropping life expectancy and HDI gains from section 1. Each fixed a comparison that was plainly unfair, but changing methods after seeing results can steer the answer, so this table shows what the alternatives give. Figures are for 1900–2025; * marks a 95% range that excludes zero.</p>
     <div class="table-wrap"><table class="robust">
       <thead><tr><th>Finding</th><th>Version</th><th>Result</th></tr></thead>
       <tbody>
@@ -278,7 +273,7 @@
     <h3>Limits</h3>
     <ul>
       <li>These are associations from history, not causes. Countries choose and change their models for reasons that also affect how they do: crises, wars, booms, foreign pressure. No method here removes that.</li>
-      <li>The HDI is capped and changes slowly, so gains in it say little about countries near the top, and year-to-year credit to a model is weak.</li>
+      <li>The HDI and its parts follow income closely: year and income together account for about 85–90% of the differences between countries, so the differences between models in section 3 are a few points within a typical spread of about 9.</li>
       <li>Life expectancy and inequality move with income itself; adjusting for starting income takes out some, not all, of that.</li>
       <li>The countries are chosen by a rule, not by hand (see "Which countries" above), so successes and failures of every kind are in. The rule still leaves out countries with no long income series: most of the former Soviet Union, Czechoslovakia and Yugoslavia's successors where Maddison starts only around 1990, and North Korea and Somalia. Before 1950 the sample is much smaller and leans towards Europe and the Americas, because most countries have income figures only from 1950. Early figures for Africa and Asia are partly reconstructions with wide margins of error.</li>
       <li>Cut-offs between models are a choice. Moving them moves country-years from one group to another. The code is open so other cut-offs can be tried.</li>
