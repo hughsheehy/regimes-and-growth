@@ -170,16 +170,33 @@
   // each factor, measured lag years earlier. within: compare each country with
   // itself over time (removes everything fixed about a country).
   function factorEffects(data, opts) {
-    const { from, to, lag = 1, within = false, reps = 300, seed = 11 } = opts;
+    const { from, to, lag = 1, within = false, horizon = "year", reps = 300, seed = 11 } = opts;
     const obs = observations(data, from, to, lag);
     const res = residuals(obs);
     const y0 = data.years[0];
     return FACTORS.map((f) => {
       const pts = [];
-      obs.forEach((o, k) => {
-        const v = f.get(data.countries[o.c], o.year - y0 - lag);
-        if (v != null) pts.push({ c: o.c, x: v, e: res.e[k] });
-      });
+      if (horizon === "decade") {
+        // Average growth above expected per country and calendar decade (at least
+        // 8 of its 10 years), against the factor at the start of the decade.
+        const dec = new Map();
+        obs.forEach((o, k) => {
+          const d0 = Math.floor(o.year / 10) * 10, key = o.c + "_" + d0;
+          const t = dec.get(key) || { c: o.c, d0, s: 0, n: 0 };
+          t.s += res.e[k]; t.n++; dec.set(key, t);
+        });
+        dec.forEach((t) => {
+          if (t.n < 8) return;
+          let v = null;
+          for (let y = t.d0; y < t.d0 + 10 && v == null; y++) v = f.get(data.countries[t.c], y - y0 - lag);
+          if (v != null) pts.push({ c: t.c, x: v, e: t.s / t.n });
+        });
+      } else {
+        obs.forEach((o, k) => {
+          const v = f.get(data.countries[o.c], o.year - y0 - lag);
+          if (v != null) pts.push({ c: o.c, x: v, e: res.e[k] });
+        });
+      }
       const est = (sample) => {
         let xs = sample.map((p) => p.x), es = sample.map((p) => p.e);
         if (within) {

@@ -73,6 +73,12 @@
           <option value="1">each country with itself over time</option>
         </select>
       </label>
+      <label>Growth measured over
+        <select id="horizon">
+          <option value="year" selected>single years</option>
+          <option value="decade">ten-year periods</option>
+        </select>
+      </label>
     </div>
     <div id="factors" class="chart"></div>
     <p class="note" id="factors-note"></p>
@@ -156,6 +162,7 @@
       <li>The adjusted figure is what is left after removing the average growth of all 32 countries in that year and the pull of starting income (poorer countries tend to grow faster). It is a single regression fitted on all countries in the period.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
+      <li>The ten-year view averages each country's growth above expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
       <li>The factor ranking regresses growth above expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
     <h3>What it does not say</h3>

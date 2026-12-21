@@ -12,7 +12,7 @@
   const state = {
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
-    sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false,
+    sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false, horizon: "year",
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
@@ -46,6 +46,7 @@
   d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
   d3.select("#measure").on("change", function () { state.measure = this.value; renderBars(); });
   d3.select("#compass-colour").on("change", function () { state.compassColour = this.value; renderCompass(); });
+  d3.select("#horizon").on("change", function () { state.horizon = this.value; recomputeFactors(); renderFactors(); renderIndicators(); });
   d3.select("#within").on("change", function () { state.within = this.value === "1"; recomputeFactors(); renderFactors(); renderIndicators(); });
   d3.select("#sx").on("change", function () { state.sx = this.value; renderScatter(); });
   d3.select("#sy").on("change", function () { state.sy = this.value; renderScatter(); });
@@ -88,7 +89,7 @@
 
   // ---------- derived per-country figures ----------
   let result = null, excessByCountry = new Map(), factors = null;
-  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within }); }
+  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon }); }
   function recompute() {
     recomputeFactors();
     result = analyse(data, { from: state.from, to: state.to, lag: state.lag });
@@ -171,7 +172,7 @@
     d3.select("#indicators").html(
       chip(pos, "Most positive:") + chip(neg, "Most negative:") +
       `<span class="chip"><span class="k">Clearly different from zero:</span>${clear.length ? clear.map((f) => f.label.toLowerCase()).join(", ") : "none"}</span>` +
-      `<span class="chip"><span class="k">Compared</span>${state.within ? "each country with itself" : "across countries"} · <a href="#factors-card">details</a></span>`);
+      `<span class="chip"><span class="k">Compared</span>${state.within ? "each country with itself" : "across countries"}, ${state.horizon === "decade" ? "ten-year periods" : "single years"} · <a href="#factors-card">details</a></span>`);
   }
   function renderFactors() {
     const rows = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
@@ -189,13 +190,15 @@
     const cy = (f) => y(f.key) + y.bandwidth() / 2;
     g.append("text").attr("x", m.l - 10).attr("y", (f) => cy(f) - 2).attr("text-anchor", "end").style("font-weight", 600).text((f) => f.label);
     g.append("text").attr("x", m.l - 10).attr("y", (f) => cy(f) + 12).attr("text-anchor", "end").style("opacity", 0.65)
-      .text((f) => `${f.source} · ${fmtInt(f.n)} country-years · ${f.countries} countries`);
+      .text((f) => `${f.source} · ${fmtInt(f.n)} ${state.horizon === "decade" ? "country-decades" : "country-years"} · ${f.countries} countries`);
     g.append("line").attr("x1", (f) => x(f.ci[0])).attr("x2", (f) => x(f.ci[1])).attr("y1", cy).attr("y2", cy).attr("stroke", col).attr("stroke-width", 3).attr("stroke-linecap", "round");
     g.append("circle").attr("cx", (f) => x(f.b)).attr("cy", cy).attr("r", 6.5).attr("fill", col);
     g.append("text").attr("x", (f) => x(f.ci[1]) + 8).attr("y", (f) => cy(f) + 4).text((f) => `${signed(f.b)} pt (r = ${fmt2(f.r)})`);
     d3.select("#factors-note").text(
-      `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the growth. ` +
-      `r is the plain correlation with growth above expected; values this small mean each factor explains well under 1% of the year-to-year variation in growth, which is dominated by booms, slumps and wars.`);
+      (state.horizon === "decade"
+        ? `${state.from}–${state.to}, average growth over each decade against the factor at its start (${state.lag === 0 ? "same year" : state.lag === 1 ? "one year earlier" : "five years earlier"}). Figures are points of growth a year, averaged over the decade. `
+        : `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the growth. `) +
+      `r is the plain correlation with growth above expected. Even the largest values here mean a factor accounts for only a few percent of the differences in growth${state.horizon === "decade" ? " between decades" : " from year to year, which are dominated by booms, slumps and wars"}.`);
   }
 
   // ---------- lines ----------
