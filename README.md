@@ -6,6 +6,8 @@ slower growth.
 
 **Live page:** https://hughsheehy.github.io/regimes-and-growth/
 
+Inspired by [Manuel Fernandez Bornay](https://www.linkedin.com/in/manuelfernandezbornay/?locale=en).
+
 It started as an audit of a dashboard shared on claude.ai ("Renta, régimen
 político y corrupción, 1900–2022"). That dashboard's figures matched its
 sources, but some of its methods could mislead. This version rebuilds the idea
