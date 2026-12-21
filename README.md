@@ -9,9 +9,8 @@ slower growth.
 Inspired by [Manuel Fernandez Bornay](https://www.linkedin.com/in/manuelfernandezbornay/?locale=en).
 
 It started as an audit of a dashboard shared on claude.ai ("Renta, régimen
-político y corrupción, 1900–2022"). That dashboard's figures matched its
-sources, but some of its methods could mislead. This version rebuilds the idea
-from the public data and changes how it is done:
+político y corrupción, 1900–2022"). This version rebuilds the idea from the
+public data and changes how it is done:
 
 - **One measure for the economic model throughout.** Models come from V-Dem
   alone: Regimes of the World (democracy or autocracy) crossed with state
