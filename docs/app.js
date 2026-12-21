@@ -56,6 +56,10 @@
     },
   };
   const O = () => OUT[state.outcome];
+  // Model name for hover text; V-Dem's "electoral autocracy" gets a reminder
+  // of what it means, since it covers e.g. Britain before 1918.
+  const modelName = (c, i, m) => !m ? "" : MODEL_BY_KEY[m].label +
+    (c.regime[i] === 1 ? ` <span class="tip-note">(V-Dem: an electoral autocracy, with elections held but judged not free or fair enough, or too few adults allowed to vote${data.years[i] < 1950 ? ", as before women could vote" : ""})</span>` : "");
   const corrScale = d3.scaleSequential(d3.interpolateRdYlGn).domain([1, 0]);
   const tip = document.getElementById("tip");
 
@@ -407,7 +411,7 @@
           const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
           const p = s.pts.find((q) => q.y === yr);
           const p2 = p || s.pts.reduce((best, q) => (Math.abs(q.y - yr) < Math.abs(best.y - yr) ? q : best), s.pts[0]);
-          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)} · ${p2.m ? MODEL_BY_KEY[p2.m].label : "no V-Dem data"}`);
+          showTip(ev, `<strong>${s.c.name}</strong><br>${p2.y}: ${L.fmt(p2.v)} · ${p2.m ? modelName(s.c, idx(p2.y), p2.m) : "no V-Dem data"}`);
         })
         .on("mouseleave", hideTip);
       for (let k = 1; k < s.pts.length; k++) {
@@ -608,7 +612,7 @@
       .attr("transform", (p) => `translate(${x(p.x)},${y(p.y)})`).style("cursor", "pointer")
       .classed("dim", (p) => state.highlight && state.highlight !== p.c.iso)
       .on("click", (ev, p) => toggleHighlight(p.c.iso))
-      .on("mousemove", (ev, p) => showTip(ev, `<strong>${p.c.name}, ${state.year}</strong><br>${p.m ? MODEL_BY_KEY[p.m].label : "not classified"}<br>Liberal democracy ${fmt2(p.y)} · state ownership ${fmt1(p.x)}<br>Corruption ${p.corr == null ? "–" : fmtInt(100 * p.corr)} · life expectancy ${p.c.life[i] == null ? "–" : fmt1(p.c.life[i])} · top 1% ${p.c.top1[i] == null ? "–" : fmt1(p.c.top1[i]) + "%"}<br>Income ${p.inc == null ? "no figure" : "$" + fmtInt(p.inc)}`))
+      .on("mousemove", (ev, p) => showTip(ev, `<strong>${p.c.name}, ${state.year}</strong><br>${p.m ? modelName(p.c, i, p.m) : "not classified"}<br>Liberal democracy ${fmt2(p.y)} · state ownership ${fmt1(p.x)}<br>Corruption ${p.corr == null ? "–" : fmtInt(100 * p.corr)} · life expectancy ${p.c.life[i] == null ? "–" : fmt1(p.c.life[i])} · top 1% ${p.c.top1[i] == null ? "–" : fmt1(p.c.top1[i]) + "%"}<br>Income ${p.inc == null ? "no figure" : "$" + fmtInt(p.inc)}`))
       .on("mouseleave", hideTip);
     g.append("circle").attr("r", (p) => (p.inc == null ? 3 : r(p.inc))).attr("fill", colour).attr("fill-opacity", 0.85).attr("stroke", "#fff").attr("stroke-width", 0.8);
     g.append("text").attr("x", (p) => (p.inc == null ? 3 : r(p.inc)) + 3).attr("y", 4).text((p) => p.c.name);

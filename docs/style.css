@@ -94,3 +94,5 @@ table.robust td { vertical-align: top; }
 .lede .caveat { color: var(--muted); font-size: 0.92rem; }
 
 .answer { font-size: 1.02rem; margin: 0.4rem 0 0.6rem; }
+
+.tip-note { opacity: 0.75; font-size: 0.9em; }
