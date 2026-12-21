@@ -1,0 +1,55 @@
+# Income, regime and economic model, 1900–2022
+
+An interactive page about how income per person grew in 32 countries under
+different political and economic models, and which factors go with faster or
+slower growth.
+
+**Live page:** https://hughsheehy.github.io/regimes-and-growth/
+
+It started as an audit of a dashboard shared on claude.ai ("Renta, régimen
+político y corrupción, 1900–2022"). That dashboard's figures matched its
+sources, but some of its methods could mislead. This version rebuilds the idea
+from the public data and changes how it is done:
+
+- **One measure for the economic model throughout.** Models come from V-Dem
+  alone: Regimes of the World (democracy or autocracy) crossed with state
+  ownership of the economy (state-run, mixed or market), plus colony or
+  dependent territory. The original switched from V-Dem to the Fraser index in
+  1950. Fraser measures something different and only starts in 1970, so here
+  it is shown for comparison only.
+- **Uncertainty shown.** Every estimate has a 95% interval from a bootstrap
+  that resamples whole countries.
+- **No filled-in years.** Growth is only counted between two years that both
+  have a published income figure.
+- **Growth credited to the year before by default,** so a crisis that brings
+  down a government is not blamed on its successor.
+- **All models reported** in the summary, not a selection.
+- **Ireland added,** along with life expectancy, the top 1% income share, and a
+  ranking of which factors go with growth, across countries or within each
+  country over time.
+
+## Data
+
+| What | Source | Licence |
+|---|---|---|
+| GDP per person | [Maddison Project Database 2023](https://doi.org/10.34894/INZBF2), Bolt and van Zanden (2024) | CC BY 4.0 |
+| Regime, liberal democracy, state ownership, corruption, independence | [V-Dem v16](https://v-dem.net/data/the-v-dem-dataset/), Coppedge et al. (2026) | CC BY-SA 4.0 |
+| Economic freedom | [Economic Freedom of the World 2026](https://efotw.org/dataset/), Gwartney, Lawson, Murphy and Mitchell, Fraser Institute | free, with citation |
+| Life expectancy | Riley (2005), Zijdeman et al. (2015), HMD, UN WPP 2024, via [Our World in Data](https://ourworldindata.org/grapher/life-expectancy) | CC BY 4.0 |
+| Top 1% pre-tax income share | [World Inequality Database](https://wid.world/), via [Our World in Data](https://ourworldindata.org/grapher/income-share-top-1-before-tax-wid) | CC BY 4.0 |
+
+The raw files are not in the repository. To rebuild `docs/data.json`:
+
+```bash
+scripts/fetch.sh
+uv run --with pandas --with openpyxl python scripts/prepare.py
+```
+
+The site is plain HTML, CSS and JavaScript in `docs/`, with D3 v7 bundled.
+`docs/analysis.js` holds the classification and statistics and also runs
+under Node.
+
+## Licence
+
+Code: MIT. The derived data in `docs/data.json` is shared under CC BY-SA 4.0,
+because it includes V-Dem data. Please cite the original sources above.

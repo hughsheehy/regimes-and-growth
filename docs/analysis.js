@@ -1,0 +1,232 @@
+// Classification and growth analysis. No DOM here, so it also runs under Node for checks.
+(function (root) {
+  "use strict";
+
+  // Cut-offs on V-Dem's state ownership of the economy (v2clstown_osp, 0-4,
+  // where 0 = the state owns almost everything and 4 = very little).
+  const STATE_RUN_BELOW = 1.0;
+  const MARKET_FROM = 2.5;
+
+  const MODELS = [
+    { key: "dem_market", label: "Democracy, market economy", color: "#2b6cb0" },
+    { key: "dem_mixed", label: "Democracy, mixed economy", color: "#2f9e72" },
+    { key: "dem_state", label: "Democracy, state-run economy", color: "#9ccf5a" },
+    { key: "aut_market", label: "Autocracy, market economy", color: "#d99a1e" },
+    { key: "aut_mixed", label: "Autocracy, mixed economy", color: "#d4622b" },
+    { key: "aut_state", label: "Autocracy, state-run economy", color: "#9b1c31" },
+    { key: "dep", label: "Colony or dependent territory", color: "#8f8577" },
+  ];
+  const MODEL_BY_KEY = Object.fromEntries(MODELS.map((m) => [m.key, m]));
+
+  function economy(stown) {
+    if (stown == null) return null;
+    if (stown < STATE_RUN_BELOW) return "state";
+    if (stown < MARKET_FROM) return "mixed";
+    return "market";
+  }
+
+  // Model of country c in year index i, or null when V-Dem has no figure.
+  function classify(c, i) {
+    if (i < 0 || i >= c.indep.length) return null;
+    if (c.indep[i] === 0) return "dep";
+    const reg = c.regime[i];
+    const eco = economy(c.stown[i]);
+    if (reg == null || eco == null) return null;
+    return (reg >= 2 ? "dem_" : "aut_") + eco;
+  }
+
+  // One observation per country-year with income in both t and t+1 (no interpolation).
+  // lag: the model is taken from year t - lag.
+  function observations(data, from, to, lag) {
+    const y0 = data.years[0];
+    const obs = [];
+    data.countries.forEach((c, ci) => {
+      for (let y = from; y < to; y++) {
+        const i = y - y0;
+        const a = c.gdppc[i], b = c.gdppc[i + 1];
+        if (a == null || b == null) continue;
+        const m = classify(c, i - lag);
+        if (m == null) continue;
+        obs.push({ c: ci, year: y, g: 100 * Math.log(b / a), lny: Math.log(a), m });
+      }
+    });
+    return obs;
+  }
+
+  // Growth in excess of what the year and the starting income predict:
+  // year fixed effects plus log income, by Frisch-Waugh (demean within year).
+  function residuals(obs) {
+    const byYear = new Map();
+    obs.forEach((o) => {
+      let s = byYear.get(o.year);
+      if (!s) byYear.set(o.year, (s = { n: 0, g: 0, x: 0 }));
+      s.n++; s.g += o.g; s.x += o.lny;
+    });
+    let sxy = 0, sxx = 0;
+    const gt = new Float64Array(obs.length), xt = new Float64Array(obs.length);
+    obs.forEach((o, k) => {
+      const s = byYear.get(o.year);
+      gt[k] = o.g - s.g / s.n;
+      xt[k] = o.lny - s.x / s.n;
+      sxy += gt[k] * xt[k];
+      sxx += xt[k] * xt[k];
+    });
+    const beta = sxx > 0 ? sxy / sxx : 0;
+    const e = new Float64Array(obs.length);
+    for (let k = 0; k < obs.length; k++) e[k] = gt[k] - beta * xt[k];
+    return { e, beta };
+  }
+
+  function meansByModel(obs, values) {
+    const s = {};
+    obs.forEach((o, k) => {
+      const t = s[o.m] || (s[o.m] = { sum: 0, n: 0 });
+      t.sum += values[k]; t.n++;
+    });
+    const out = {};
+    for (const k in s) out[k] = s[k].sum / s[k].n;
+    return out;
+  }
+
+  // Small seeded generator so the intervals do not jump on every redraw.
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function quantile(sorted, q) {
+    if (!sorted.length) return null;
+    const p = (sorted.length - 1) * q, lo = Math.floor(p), hi = Math.ceil(p);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo);
+  }
+
+  // Estimates by model, raw and adjusted, with 95% intervals from a bootstrap
+  // that resamples whole countries (years of one country are not independent).
+  function analyse(data, opts) {
+    const { from, to, lag = 0, reps = 400, seed = 7 } = opts;
+    const obs = observations(data, from, to, lag);
+    const res = residuals(obs);
+    const raw = meansByModel(obs, obs.map((o) => o.g));
+    const adj = meansByModel(obs, res.e);
+
+    const byCountry = new Map();
+    obs.forEach((o) => {
+      if (!byCountry.has(o.c)) byCountry.set(o.c, []);
+      byCountry.get(o.c).push(o);
+    });
+    const ids = [...byCountry.keys()];
+    const draws = { raw: {}, adj: {} };
+    MODELS.forEach((m) => { draws.raw[m.key] = []; draws.adj[m.key] = []; });
+    const rand = rng(seed);
+    for (let b = 0; b < reps; b++) {
+      const sample = [];
+      for (let j = 0; j < ids.length; j++) {
+        const pick = byCountry.get(ids[Math.floor(rand() * ids.length)]);
+        for (const o of pick) sample.push(o);
+      }
+      const rr = residuals(sample);
+      const mr = meansByModel(sample, sample.map((o) => o.g));
+      const ma = meansByModel(sample, rr.e);
+      for (const k in mr) draws.raw[k].push(mr[k]);
+      for (const k in ma) draws.adj[k].push(ma[k]);
+    }
+
+    const rows = MODELS.map((m) => {
+      const mine = obs.filter((o) => o.m === m.key);
+      const countries = new Set(mine.map((o) => o.c));
+      const ci = (arr) => {
+        const s = arr.slice().sort((a, b) => a - b);
+        return [quantile(s, 0.025), quantile(s, 0.975)];
+      };
+      return {
+        key: m.key, label: m.label, color: m.color,
+        n: mine.length, countries: countries.size,
+        raw: raw[m.key] ?? null, rawCI: ci(draws.raw[m.key]),
+        adj: adj[m.key] ?? null, adjCI: ci(draws.adj[m.key]),
+        // share of bootstrap draws where the model is missing entirely
+        coverage: draws.adj[m.key].length / reps,
+      };
+    });
+    return { obs, rows, beta: res.beta, residual: res.e };
+  }
+
+  // Factors compared against growth. sign: which way is "more" of the label.
+  const FACTORS = [
+    { key: "libdem", label: "Liberal democracy", source: "V-Dem", get: (c, i) => c.libdem[i] },
+    { key: "stown", label: "Private ownership (less state ownership)", source: "V-Dem", get: (c, i) => c.stown[i] },
+    { key: "corr", label: "Corruption", source: "V-Dem", get: (c, i) => c.corr[i] },
+    { key: "efw", label: "Economic freedom (Fraser, 1970 on)", source: "Fraser", get: (c, i) => c.efw[i] },
+    { key: "life", label: "Life expectancy", source: "OWID", get: (c, i) => c.life[i] },
+    { key: "top1", label: "Top 1% share of income", source: "WID", get: (c, i) => c.top1[i] },
+  ];
+
+  // Points of growth above expected that go with one standard deviation more of
+  // each factor, measured lag years earlier. within: compare each country with
+  // itself over time (removes everything fixed about a country).
+  function factorEffects(data, opts) {
+    const { from, to, lag = 1, within = false, reps = 300, seed = 11 } = opts;
+    const obs = observations(data, from, to, lag);
+    const res = residuals(obs);
+    const y0 = data.years[0];
+    return FACTORS.map((f) => {
+      const pts = [];
+      obs.forEach((o, k) => {
+        const v = f.get(data.countries[o.c], o.year - y0 - lag);
+        if (v != null) pts.push({ c: o.c, x: v, e: res.e[k] });
+      });
+      const est = (sample) => {
+        let xs = sample.map((p) => p.x), es = sample.map((p) => p.e);
+        if (within) {
+          const g = new Map();
+          sample.forEach((p, k) => {
+            const key = p.b ?? p.c;
+            const t = g.get(key) || { x: 0, e: 0, n: 0 };
+            t.x += xs[k]; t.e += es[k]; t.n++; g.set(key, t);
+          });
+          xs = xs.map((x, k) => { const t = g.get(sample[k].b ?? sample[k].c); return x - t.x / t.n; });
+          es = es.map((e, k) => { const t = g.get(sample[k].b ?? sample[k].c); return e - t.e / t.n; });
+        }
+        const n = xs.length;
+        if (n < 20) return null;
+        const mx = xs.reduce((a, b) => a + b, 0) / n, me = es.reduce((a, b) => a + b, 0) / n;
+        let sxx = 0, sxe = 0, see = 0;
+        for (let k = 0; k < n; k++) { const dx = xs[k] - mx, de = es[k] - me; sxx += dx * dx; sxe += dx * de; see += de * de; }
+        if (sxx === 0) return null;
+        const sd = Math.sqrt(sxx / n);
+        return { b: (sxe / sxx) * sd, r: sxe / Math.sqrt(sxx * see) };
+      };
+      const point = est(pts);
+      const byC = new Map();
+      pts.forEach((p) => { if (!byC.has(p.c)) byC.set(p.c, []); byC.get(p.c).push(p); });
+      const ids = [...byC.keys()];
+      const rand = rng(seed);
+      const bs = [];
+      for (let r = 0; r < reps; r++) {
+        const sample = [];
+        for (let j = 0; j < ids.length; j++) {
+          // tag each draw so a country drawn twice is demeaned as two clusters
+          for (const p of byC.get(ids[Math.floor(rand() * ids.length)])) sample.push({ ...p, b: j });
+        }
+        const e = est(sample);
+        if (e) bs.push(e.b);
+      }
+      bs.sort((a, b) => a - b);
+      return {
+        key: f.key, label: f.label, source: f.source, n: pts.length, countries: ids.length,
+        b: point ? point.b : null, r: point ? point.r : null,
+        ci: [quantile(bs, 0.025), quantile(bs, 0.975)],
+      };
+    });
+  }
+
+  const api = { MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
+    observations, residuals, analyse, factorEffects };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.Analysis = api;
+})(typeof window !== "undefined" ? window : globalThis);

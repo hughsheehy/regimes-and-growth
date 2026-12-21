@@ -1,0 +1,449 @@
+/* global d3, Analysis */
+(async function () {
+  "use strict";
+  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
+
+  const data = await (await fetch("data.json")).json();
+  const Y0 = data.years[0];
+  const LAST_INCOME = data.meta.lastIncome;
+  const idx = (y) => y - Y0;
+
+  const DEFAULT = ["IRL", "GBR", "USA", "SWE", "ESP", "CHE", "RUS", "CHN", "KOR", "SGP", "CHL", "ARG", "VEN", "VNM"];
+  const state = {
+    from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
+    shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
+    sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false,
+  };
+
+  const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
+  const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt1(Math.abs(v));
+  const corrScale = d3.scaleSequential(d3.interpolateRdYlGn).domain([1, 0]);
+  const tip = document.getElementById("tip");
+
+  function showTip(ev, html) {
+    tip.innerHTML = html; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  function toggleHighlight(iso) {
+    state.highlight = state.highlight === iso ? null : iso;
+    renderAll(false);
+  }
+
+  // ---------- controls ----------
+  const fromSel = d3.select("#from"), toSel = d3.select("#to");
+  const decades = d3.range(1900, LAST_INCOME + 1, 10).concat([LAST_INCOME]);
+  fromSel.selectAll("option").data(decades.slice(0, -1)).join("option").attr("value", (d) => d).text((d) => d);
+  toSel.selectAll("option").data(decades.slice(1)).join("option").attr("value", (d) => d).text((d) => d);
+  fromSel.property("value", state.from); toSel.property("value", state.to);
+  fromSel.on("change", function () { state.from = +this.value; if (state.to <= state.from) { state.to = LAST_INCOME; toSel.property("value", state.to); } renderAll(true); });
+  toSel.on("change", function () { state.to = +this.value; if (state.to <= state.from) { state.from = 1900; fromSel.property("value", 1900); } renderAll(true); });
+  d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
+  d3.select("#measure").on("change", function () { state.measure = this.value; renderBars(); });
+  d3.select("#compass-colour").on("change", function () { state.compassColour = this.value; renderCompass(); });
+  d3.select("#within").on("change", function () { state.within = this.value === "1"; recomputeFactors(); renderFactors(); renderIndicators(); });
+  d3.select("#sx").on("change", function () { state.sx = this.value; renderScatter(); });
+  d3.select("#sy").on("change", function () { state.sy = this.value; renderScatter(); });
+
+  const regions = d3.groups(data.countries, (c) => c.region);
+  const boxes = d3.select("#countries").selectAll("div").data(regions).join("div").attr("class", "region");
+  boxes.append("span").text((d) => d[0]);
+  const lab = boxes.selectAll("label").data((d) => d[1]).join("label");
+  lab.append("input").attr("type", "checkbox").attr("value", (c) => c.iso)
+    .on("change", function () { this.checked ? state.shown.add(this.value) : state.shown.delete(this.value); renderAll(false); });
+  lab.append("span").text((c) => " " + c.name);
+  function syncBoxes() { d3.selectAll("#countries input").property("checked", function () { return state.shown.has(this.value); }); }
+  d3.selectAll("[data-pick]").on("click", function () {
+    const p = this.dataset.pick;
+    state.shown = new Set(p === "all" ? data.countries.map((c) => c.iso) : p === "none" ? [] : DEFAULT);
+    syncBoxes(); renderAll(false);
+  });
+  syncBoxes();
+
+  const yearInput = d3.select("#year");
+  yearInput.on("input", function () { state.year = +this.value; renderCompass(); });
+  let timer = null;
+  d3.select("#play").on("click", function () {
+    if (timer) { clearInterval(timer); timer = null; this.textContent = "▶ Play"; return; }
+    this.textContent = "❚❚ Pause";
+    if (state.year >= data.meta.last) state.year = state.from;
+    timer = setInterval(() => {
+      state.year++;
+      if (state.year > data.meta.last) { clearInterval(timer); timer = null; d3.select("#play").text("▶ Play"); state.year = data.meta.last; }
+      yearInput.property("value", state.year); renderCompass();
+    }, 120);
+  });
+
+  function legend(sel, keys) {
+    const items = d3.select(sel).selectAll("span").data(keys).join("span");
+    items.html((k) => `<i style="background:${MODEL_BY_KEY[k].color}"></i>${MODEL_BY_KEY[k].label}`);
+  }
+  const usedKeys = MODELS.filter((m) => m.key !== "dem_state").map((m) => m.key);
+  legend("#legend-lines", usedKeys);
+
+  // ---------- derived per-country figures ----------
+  let result = null, excessByCountry = new Map(), factors = null;
+  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within }); }
+  function recompute() {
+    recomputeFactors();
+    result = analyse(data, { from: state.from, to: state.to, lag: state.lag });
+    const acc = new Map();
+    result.obs.forEach((o, k) => {
+      const a = acc.get(o.c) || { s: 0, n: 0 };
+      a.s += result.residual[k]; a.n++; acc.set(o.c, a);
+    });
+    excessByCountry = new Map([...acc].map(([c, a]) => [data.countries[c].iso, a.s / a.n]));
+  }
+
+  function countrySummary(c) {
+    const a = idx(state.from), b = idx(state.to);
+    let i0 = -1, i1 = -1;
+    for (let i = a; i <= b; i++) if (c.gdppc[i] != null) { if (i0 < 0) i0 = i; i1 = i; }
+    const mean = (arr) => { const v = arr.slice(a, b + 1).filter((x) => x != null); return v.length ? d3.mean(v) : null; };
+    const counts = {};
+    for (let i = a; i <= b; i++) { const m = classify(c, i); if (m) counts[m] = (counts[m] || 0) + 1; }
+    const main = Object.entries(counts).sort((p, q) => q[1] - p[1])[0];
+    let efwLast = null, efwYear = null;
+    for (let i = b; i >= a; i--) if (c.efw[i] != null) { efwLast = c.efw[i]; efwYear = Y0 + i; break; }
+    const first = i0 >= 0 ? c.gdppc[i0] : null, last = i1 >= 0 ? c.gdppc[i1] : null;
+    const years = i1 - i0;
+    return {
+      iso: c.iso, name: c.name, from: i0 >= 0 ? Y0 + i0 : null, to: i1 >= 0 ? Y0 + i1 : null,
+      first, last, mult: first && last ? last / first : null,
+      growth: first && last && years > 0 ? 100 * Math.log(last / first) / years : null,
+      libdem: mean(c.libdem), stown: mean(c.stown), corr: mean(c.corr) == null ? null : 100 * mean(c.corr),
+      efw: mean(c.efw), life: mean(c.life), top1: mean(c.top1), efwLast, efwYear, excess: excessByCountry.get(c.iso) ?? null,
+      main: main ? main[0] : null, counts,
+    };
+  }
+
+  // ---------- lede ----------
+  function renderLede() {
+    const rows = result.rows.filter((r) => r.n > 0);
+    const parts = rows.map((r) => {
+      const sure = r.adjCI[0] > 0 || r.adjCI[1] < 0;
+      return `${r.label.toLowerCase()}, <strong>${signed(r.adj)}</strong> (95% range ${signed(r.adjCI[0])} to ${signed(r.adjCI[1])})${sure ? "" : "*"}`;
+    });
+    const clear = rows.filter((r) => r.adjCI[0] > 0 || r.adjCI[1] < 0).map((r) => r.label.toLowerCase());
+    d3.select("#lede").html(
+      `Between <strong>${state.from}</strong> and <strong>${state.to}</strong>, after allowing for the year and each country's starting income, a year under each model went with this many points of annual growth above or below expected: ${parts.join("; ")}. ` +
+      `<br><span class="note">* The range includes zero: the data cannot tell this model apart from average. ` +
+      (clear.length ? `Only ${clear.join(" and ")} ${clear.length > 1 ? "stand" : "stands"} apart. ` : "No model stands clearly apart. ") +
+      `Associations across 32 countries, not proof of cause.</span>`);
+  }
+
+  // ---------- factor indicators and ranking ----------
+  const sure = (f) => f.ci[0] > 0 || f.ci[1] < 0;
+  function renderIndicators() {
+    const ok = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
+    const pos = ok[0], neg = ok[ok.length - 1];
+    const chip = (f, k) => `<span class="chip ${sure(f) ? (f.b > 0 ? "pos" : "neg") : ""}"><span class="k">${k}</span>${f.label} <b>${signed(f.b)} pt</b>${sure(f) ? "" : " (range includes zero)"}</span>`;
+    const clear = ok.filter(sure);
+    d3.select("#indicators").html(
+      chip(pos, "Most positive:") + chip(neg, "Most negative:") +
+      `<span class="chip"><span class="k">Clearly different from zero:</span>${clear.length ? clear.map((f) => f.label.toLowerCase()).join(", ") : "none"}</span>` +
+      `<span class="chip"><span class="k">Compared</span>${state.within ? "each country with itself" : "across countries"} · <a href="#factors-card">details</a></span>`);
+  }
+  function renderFactors() {
+    const rows = factors.filter((f) => f.b != null).sort((a, b) => b.b - a.b);
+    const W = 960, rowH = 40, m = { t: 10, r: 80, b: 30, l: 320 };
+    const H = m.t + m.b + rows.length * rowH;
+    const lo = d3.min(rows, (f) => f.ci[0]), hi = d3.max(rows, (f) => f.ci[1]);
+    const x = d3.scaleLinear().domain([Math.min(0, lo), Math.max(0, hi)]).nice().range([m.l, W - m.r]);
+    const y = d3.scaleBand().domain(rows.map((f) => f.key)).range([m.t, H - m.b]).padding(0.3);
+    const svg = d3.select("#factors").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)).tickFormat(signed));
+    svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "currentColor").attr("stroke-dasharray", "3 3").attr("opacity", 0.6);
+    const col = (f) => (!sure(f) ? "#8a8a8a" : f.b > 0 ? "#2f9e72" : "#c2412d");
+    const g = svg.selectAll("g.f").data(rows).join("g").attr("class", "f");
+    const cy = (f) => y(f.key) + y.bandwidth() / 2;
+    g.append("text").attr("x", m.l - 10).attr("y", (f) => cy(f) - 2).attr("text-anchor", "end").style("font-weight", 600).text((f) => f.label);
+    g.append("text").attr("x", m.l - 10).attr("y", (f) => cy(f) + 12).attr("text-anchor", "end").style("opacity", 0.65)
+      .text((f) => `${f.source} · ${fmtInt(f.n)} country-years · ${f.countries} countries`);
+    g.append("line").attr("x1", (f) => x(f.ci[0])).attr("x2", (f) => x(f.ci[1])).attr("y1", cy).attr("y2", cy).attr("stroke", col).attr("stroke-width", 3).attr("stroke-linecap", "round");
+    g.append("circle").attr("cx", (f) => x(f.b)).attr("cy", cy).attr("r", 6.5).attr("fill", col);
+    g.append("text").attr("x", (f) => x(f.ci[1]) + 8).attr("y", (f) => cy(f) + 4).text((f) => `${signed(f.b)} pt (r = ${fmt2(f.r)})`);
+    d3.select("#factors-note").text(
+      `${state.from}–${state.to}, factor measured in ${state.lag === 0 ? "the same year as" : state.lag === 1 ? "the year before" : "five years before"} the growth. ` +
+      `r is the plain correlation with growth above expected; values this small mean each factor explains well under 1% of the year-to-year variation in growth, which is dominated by booms, slumps and wars.`);
+  }
+
+  // ---------- lines ----------
+  function renderLines() {
+    const W = 960, H = 460, m = { t: 12, r: 150, b: 28, l: 46 };
+    const shown = data.countries.filter((c) => state.shown.has(c.iso));
+    const series = shown.map((c) => {
+      const s = countrySummary(c);
+      const base = s.first;
+      const pts = [];
+      for (let y = state.from; y <= state.to; y++) {
+        const v = c.gdppc[idx(y)];
+        if (v != null && base) pts.push({ y, v: v / base, m: classify(c, idx(y)) });
+      }
+      return { c, s, pts };
+    }).filter((d) => d.pts.length > 1);
+    const maxV = d3.max(series, (d) => d3.max(d.pts, (p) => p.v)) || 2;
+    const minV = d3.min(series, (d) => d3.min(d.pts, (p) => p.v)) || 0.5;
+    const x = d3.scaleLinear().domain([state.from, state.to]).range([m.l, W - m.r]);
+    const yS = d3.scaleLog().domain([Math.min(0.8, minV * 0.9), maxV * 1.1]).range([H - m.b, m.t]).nice();
+    const svg = d3.select("#lines").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickFormat(d3.format("d")).ticks(8));
+    const ticks = [0.5, 1, 2, 5, 10, 20, 50].filter((t) => t >= yS.domain()[0] && t <= yS.domain()[1]);
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`)
+      .call(d3.axisLeft(yS).tickValues(ticks).tickFormat((d) => d + "×").tickSize(-(W - m.l - m.r)));
+    const g = svg.append("g");
+    series.forEach((s) => {
+      const dim = state.highlight && state.highlight !== s.c.iso;
+      const grp = g.append("g").attr("class", dim ? "dim" : null).style("cursor", "pointer")
+        .on("click", () => toggleHighlight(s.c.iso))
+        .on("mousemove", (ev) => {
+          const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
+          const p = s.pts.find((q) => q.y === yr);
+          showTip(ev, `<strong>${s.c.name}</strong><br>${p ? `${yr}: ${fmt1(p.v)}× · ${p.m ? MODEL_BY_KEY[p.m].label : "no V-Dem data"}` : ""}`);
+        })
+        .on("mouseleave", hideTip);
+      for (let k = 1; k < s.pts.length; k++) {
+        const a = s.pts[k - 1], b = s.pts[k];
+        if (b.y !== a.y + 1) continue; // a gap in the source stays a gap
+        grp.append("line").attr("x1", x(a.y)).attr("x2", x(b.y)).attr("y1", yS(a.v)).attr("y2", yS(b.v))
+          .attr("stroke", a.m ? MODEL_BY_KEY[a.m].color : "#bbb")
+          .attr("stroke-width", state.highlight === s.c.iso ? 3 : 1.6).attr("stroke-linecap", "round");
+      }
+      // isolated points (a year with no neighbour)
+      s.pts.forEach((p, k) => {
+        const prev = s.pts[k - 1], next = s.pts[k + 1];
+        if ((!prev || prev.y !== p.y - 1) && (!next || next.y !== p.y + 1))
+          grp.append("circle").attr("cx", x(p.y)).attr("cy", yS(p.v)).attr("r", 2.2).attr("fill", p.m ? MODEL_BY_KEY[p.m].color : "#bbb");
+      });
+    });
+    // end labels, nudged apart
+    const ends = series.map((s) => { const p = s.pts[s.pts.length - 1]; return { s, y: yS(p.v), x: x(p.y), v: p.v }; })
+      .sort((a, b) => a.y - b.y);
+    for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 12) ends[k].y = ends[k - 1].y + 12;
+    g.selectAll("text.end").data(ends).join("text").attr("class", (d) => state.highlight && state.highlight !== d.s.c.iso ? "dim" : null)
+      .attr("x", (d) => d.x + 6).attr("y", (d) => d.y + 4).style("cursor", "pointer")
+      .text((d) => `${d.s.c.name} ${fmt1(d.v)}×`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
+  }
+
+  // ---------- bars ----------
+  function renderBars() {
+    const rows = result.rows.filter((r) => r.n > 0);
+    const key = state.measure, ciKey = key + "CI";
+    const W = 960, rowH = 40, m = { t: 10, r: 70, b: 30, l: 290 };
+    const H = m.t + m.b + rows.length * rowH;
+    const lo = d3.min(rows, (r) => r[ciKey][0]), hi = d3.max(rows, (r) => r[ciKey][1]);
+    const x = d3.scaleLinear().domain([Math.min(0, lo), Math.max(0, hi)]).nice().range([m.l, W - m.r]);
+    const y = d3.scaleBand().domain(rows.map((r) => r.key)).range([m.t, H - m.b]).padding(0.35);
+    const svg = d3.select("#bars").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)).tickFormat((d) => (key === "adj" ? signed(d) : fmt1(d) + "%")));
+    svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "currentColor").attr("stroke-dasharray", "3 3").attr("opacity", 0.6);
+    const g = svg.selectAll("g.row").data(rows).join("g").attr("class", "row");
+    g.append("text").attr("x", m.l - 10).attr("y", (r) => y(r.key) + y.bandwidth() / 2 - 2).attr("text-anchor", "end").style("font-weight", 600).text((r) => r.label);
+    g.append("text").attr("x", m.l - 10).attr("y", (r) => y(r.key) + y.bandwidth() / 2 + 12).attr("text-anchor", "end").style("opacity", 0.65)
+      .text((r) => `${fmtInt(r.n)} country-years · ${r.countries} countries`);
+    g.append("rect").attr("x", (r) => Math.min(x(0), x(r[key]))).attr("width", (r) => Math.abs(x(r[key]) - x(0)))
+      .attr("y", (r) => y(r.key)).attr("height", y.bandwidth()).attr("fill", (r) => r.color).attr("opacity", 0.85);
+    g.append("line").attr("x1", (r) => x(r[ciKey][0])).attr("x2", (r) => x(r[ciKey][1]))
+      .attr("y1", (r) => y(r.key) + y.bandwidth() / 2).attr("y2", (r) => y(r.key) + y.bandwidth() / 2).attr("stroke", "currentColor").attr("stroke-width", 1.4);
+    [0, 1].forEach((j) => g.append("line").attr("x1", (r) => x(r[ciKey][j])).attr("x2", (r) => x(r[ciKey][j]))
+      .attr("y1", (r) => y(r.key) + 4).attr("y2", (r) => y(r.key) + y.bandwidth() - 4).attr("stroke", "currentColor").attr("stroke-width", 1.4));
+    g.append("text").attr("x", (r) => x(Math.max(r[ciKey][1], 0)) + 6).attr("y", (r) => y(r.key) + y.bandwidth() / 2 + 4)
+      .text((r) => (key === "adj" ? signed(r[key]) + " pt" : fmt1(r[key]) + "%"));
+    // highlighted country's own average in each model
+    if (state.highlight) {
+      const ci = data.countries.findIndex((c) => c.iso === state.highlight);
+      const per = {};
+      result.obs.forEach((o, k) => {
+        if (o.c !== ci) return;
+        const t = per[o.m] || (per[o.m] = { s: 0, n: 0 });
+        t.s += key === "adj" ? result.residual[k] : o.g; t.n++;
+      });
+      rows.forEach((r) => {
+        const t = per[r.key]; if (!t) return;
+        const v = t.s / t.n, cx = x(Math.max(x.domain()[0], Math.min(x.domain()[1], v)));
+        svg.append("path").attr("d", d3.symbol(d3.symbolDiamond, 70)()).attr("transform", `translate(${cx},${y(r.key) + y.bandwidth() / 2})`)
+          .attr("fill", "currentColor").append("title").text(`${state.highlight}: ${fmt1(v)} (${t.n} years)`);
+      });
+    }
+    const hl = state.highlight ? data.countries.find((c) => c.iso === state.highlight).name : null;
+    d3.select("#bars-note").text(
+      `Growth from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"}. ` +
+      `Each extra 1% of starting income lowers expected growth by ${fmt2(-result.beta / 100)} points.` +
+      (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
+  }
+
+  // ---------- compass ----------
+  function renderCompass() {
+    d3.select("#year-label").text(state.year);
+    const W = 960, H = 520, m = { t: 14, r: 20, b: 40, l: 50 };
+    const i = idx(state.year);
+    const pts = data.countries.filter((c) => state.shown.has(c.iso)).map((c) => ({
+      c, x: c.stown[i], y: c.libdem[i], inc: c.gdppc[i], corr: c.corr[i], m: classify(c, i),
+    })).filter((p) => p.x != null && p.y != null);
+    const x = d3.scaleLinear().domain([0, 4]).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
+    const allInc = data.countries.flatMap((c) => c.gdppc.filter((v) => v != null));
+    const r = d3.scaleSqrt().domain([0, d3.max(allInc)]).range([2, 26]);
+    const svg = d3.select("#compass").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8));
+    svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5));
+    svg.append("text").attr("x", W - m.r).attr("y", H - 6).attr("text-anchor", "end").style("opacity", 0.7).text("less state ownership →");
+    svg.append("text").attr("x", m.l).attr("y", H - 6).style("opacity", 0.7).text("← state owns more");
+    svg.append("text").attr("transform", `translate(14,${m.t}) rotate(90)`).style("opacity", 0.7).text("more democratic ↑ (liberal democracy, 0–1)");
+    [STATE_RUN_BELOW, MARKET_FROM].forEach((v) => svg.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", m.t).attr("y2", H - m.b)
+      .attr("stroke", "currentColor").attr("stroke-dasharray", "4 4").attr("opacity", 0.35));
+    [["state-run", 0, STATE_RUN_BELOW], ["mixed", STATE_RUN_BELOW, MARKET_FROM], ["market", MARKET_FROM, 4]].forEach(([t, a, b]) =>
+      svg.append("text").attr("x", (x(a) + x(b)) / 2).attr("y", m.t + 12).attr("text-anchor", "middle").style("opacity", 0.5).text(t));
+    const colour = (p) => state.compassColour === "corr" ? (p.corr == null ? "#bbb" : corrScale(p.corr)) : (p.m ? MODEL_BY_KEY[p.m].color : "#bbb");
+    if (state.highlight) {
+      const c = data.countries.find((d) => d.iso === state.highlight);
+      const trail = [];
+      for (let yy = state.from; yy <= state.year; yy++) { const j = idx(yy); if (c.stown[j] != null && c.libdem[j] != null) trail.push([x(c.stown[j]), y(c.libdem[j])]); }
+      svg.append("path").attr("d", d3.line()(trail)).attr("fill", "none").attr("stroke", "currentColor").attr("opacity", 0.35);
+    }
+    const g = svg.selectAll("g.dot").data(pts.sort((a, b) => (b.inc || 0) - (a.inc || 0))).join("g").attr("class", "dot")
+      .attr("transform", (p) => `translate(${x(p.x)},${y(p.y)})`).style("cursor", "pointer")
+      .classed("dim", (p) => state.highlight && state.highlight !== p.c.iso)
+      .on("click", (ev, p) => toggleHighlight(p.c.iso))
+      .on("mousemove", (ev, p) => showTip(ev, `<strong>${p.c.name}, ${state.year}</strong><br>${p.m ? MODEL_BY_KEY[p.m].label : "not classified"}<br>Liberal democracy ${fmt2(p.y)} · state ownership ${fmt1(p.x)}<br>Corruption ${p.corr == null ? "–" : fmtInt(100 * p.corr)} · life expectancy ${p.c.life[i] == null ? "–" : fmt1(p.c.life[i])} · top 1% ${p.c.top1[i] == null ? "–" : fmt1(p.c.top1[i]) + "%"}<br>Income ${p.inc == null ? "no figure" : "$" + fmtInt(p.inc)}`))
+      .on("mouseleave", hideTip);
+    g.append("circle").attr("r", (p) => (p.inc == null ? 3 : r(p.inc))).attr("fill", colour).attr("fill-opacity", 0.85).attr("stroke", "#fff").attr("stroke-width", 0.8);
+    g.append("text").attr("x", (p) => (p.inc == null ? 3 : r(p.inc)) + 3).attr("y", 4).text((p) => p.c.name);
+    if (state.compassColour === "corr") {
+      d3.select("#legend-compass").html(`<span>Corruption: <i style="background:${corrScale(0)}"></i>clean <i style="background:${corrScale(0.5)}"></i>middling <i style="background:${corrScale(1)}"></i>corrupt</span>`);
+    } else legend("#legend-compass", usedKeys);
+  }
+
+  // ---------- scatter ----------
+  function pearson(a, b) {
+    const ma = d3.mean(a), mb = d3.mean(b);
+    let s = 0, sa = 0, sb = 0;
+    for (let k = 0; k < a.length; k++) { s += (a[k] - ma) * (b[k] - mb); sa += (a[k] - ma) ** 2; sb += (b[k] - mb) ** 2; }
+    return s / Math.sqrt(sa * sb);
+  }
+  const SX = { corr: "Average corruption (0–100)", libdem: "Average liberal democracy (0–1)", stown: "Average state ownership (0–4)", efw: "Average Fraser economic freedom (0–10)", life: "Average life expectancy (years)", top1: "Average top 1% income share (%)" };
+  const SY = { growth: "Average growth (% a year)", excess: "Growth above or below expected (points)" };
+  function renderScatter() {
+    const all = data.countries.map(countrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
+    const W = 960, H = 460, m = { t: 14, r: 120, b: 44, l: 56 };
+    const x = d3.scaleLinear().domain(d3.extent(all, (s) => s[state.sx])).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain(d3.extent(all, (s) => s[state.sy])).nice().range([H - m.b, m.t]);
+    const svg = d3.select("#scatter").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8).tickSize(-(H - m.t - m.b)));
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)));
+    svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").style("opacity", 0.7).text(SX[state.sx]);
+    svg.append("text").attr("transform", `translate(14,${m.t}) rotate(90)`).style("opacity", 0.7).text(SY[state.sy]);
+    const shown = all.filter((s) => state.shown.has(s.iso));
+    const g = svg.selectAll("g.pt").data(shown).join("g").attr("class", "pt").style("cursor", "pointer")
+      .attr("transform", (s) => `translate(${x(s[state.sx])},${y(s[state.sy])})`)
+      .classed("dim", (s) => state.highlight && state.highlight !== s.iso)
+      .on("click", (ev, s) => toggleHighlight(s.iso))
+      .on("mousemove", (ev, s) => showTip(ev, `<strong>${s.name}</strong> ${s.from}–${s.to}<br>${SX[state.sx]}: ${fmt1(s[state.sx])}<br>${SY[state.sy]}: ${fmt2(s[state.sy])}`))
+      .on("mouseleave", hideTip);
+    g.append("circle").attr("r", 5.5).attr("fill", (s) => (s.main ? MODEL_BY_KEY[s.main].color : "#bbb"));
+    g.append("text").attr("x", 8).attr("y", 4).text((s) => s.name);
+    const rr = pearson(all.map((s) => s[state.sx]), all.map((s) => s[state.sy]));
+    d3.select("#scatter-note").html(`Correlation across all ${all.length} countries with data, shown or not: <strong>${fmt2(rr)}</strong> (from −1 to 1). With this few countries a correlation under about 0.35 either way could easily be chance, and none of it shows cause.` +
+      (state.sx === "efw" ? " Fraser averages cover only 1970 on (1950–65 estimates excluded)." : "") +
+      (state.sx === "top1" || state.sx === "life" ? " Averages cover only the years with a published figure, which differ a lot between countries." : ""));
+  }
+
+  // ---------- Fraser small multiples ----------
+  function renderFraser() {
+    const cs = data.countries.filter((c) => state.shown.has(c.iso) && c.efw.some((v) => v != null));
+    const lastEfw = (c) => { for (let i = c.efw.length - 1; i >= 0; i--) if (c.efw[i] != null) return c.efw[i]; return null; };
+    cs.sort((a, b) => lastEfw(b) - lastEfw(a));
+    const yearsAll = d3.range(1950, data.meta.last + 1);
+    const median = yearsAll.map((yy) => {
+      const v = data.countries.map((c) => c.efw[idx(yy)] ?? c.efw_hist[idx(yy)]).filter((q) => q != null);
+      return v.length >= 8 ? [yy, d3.median(v)] : null;
+    }).filter(Boolean);
+    const W = 200, H = 110, m = { t: 6, r: 14, b: 18, l: 22 };
+    const x = d3.scaleLinear().domain([1950, data.meta.last]).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, 10]).range([H - m.b, m.t]);
+    const cells = d3.select("#fraser").selectAll("div.sm").data(cs, (c) => c.iso).join("div").attr("class", "sm")
+      .classed("dim", (c) => state.highlight && state.highlight !== c.iso).style("cursor", "pointer")
+      .on("click", (ev, c) => toggleHighlight(c.iso));
+    cells.selectAll("*").remove();
+    cells.append("div").attr("class", "sm-title").text((c) => `${c.name} ${fmt1(lastEfw(c))}`);
+    cells.each(function (c) {
+      const svg = d3.select(this).append("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%");
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues([1950, 1990, data.meta.last]).tickFormat(d3.format("d")).tickSize(3));
+      svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues([0, 5, 10]).tickSize(3));
+      svg.append("path").attr("d", d3.line().x((d) => x(d[0])).y((d) => y(d[1]))(median)).attr("fill", "none").attr("stroke", "#999").attr("stroke-dasharray", "3 3");
+      const pts = [];
+      data.years.forEach((yy, i) => {
+        if (yy < 1950) return;
+        if (c.efw[i] != null) pts.push({ yy, v: c.efw[i], hist: false, m: classify(c, i) });
+        else if (c.efw_hist[i] != null) pts.push({ yy, v: c.efw_hist[i], hist: true, m: classify(c, i) });
+      });
+      for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k];
+        svg.append("line").attr("x1", x(a.yy)).attr("x2", x(b.yy)).attr("y1", y(a.v)).attr("y2", y(b.v))
+          .attr("stroke", a.m ? MODEL_BY_KEY[a.m].color : "#bbb").attr("stroke-width", 1.6)
+          .attr("stroke-dasharray", a.hist || b.hist ? "3 2" : null);
+      }
+      svg.selectAll("circle").data(pts).join("circle").attr("cx", (p) => x(p.yy)).attr("cy", (p) => y(p.v)).attr("r", 1.9)
+        .attr("fill", (p) => (p.hist ? "var(--card)" : p.m ? MODEL_BY_KEY[p.m].color : "#bbb"))
+        .attr("stroke", (p) => (p.m ? MODEL_BY_KEY[p.m].color : "#bbb"));
+    });
+  }
+
+  // ---------- table ----------
+  const COLS = [
+    { key: "name", label: "Country", f: (s) => s.name },
+    { key: "from", label: "From", f: (s) => s.from ?? "–" },
+    { key: "first", label: "First income", f: (s) => (s.first ? fmtInt(s.first) : "–") },
+    { key: "last", label: "Last income", f: (s) => (s.last ? fmtInt(s.last) : "–") },
+    { key: "mult", label: "Multiple", f: (s) => (s.mult ? fmt1(s.mult) + "×" : "–") },
+    { key: "growth", label: "Growth, % a year", f: (s) => (s.growth != null ? fmt2(s.growth) : "–") },
+    { key: "excess", label: "Above expected, pt", f: (s) => (s.excess != null ? signed(s.excess) : "–") },
+    { key: "libdem", label: "Liberal democracy (0–1)", f: (s) => (s.libdem != null ? fmt2(s.libdem) : "–") },
+    { key: "stown", label: "State ownership (0–4)", f: (s) => (s.stown != null ? fmt1(s.stown) : "–") },
+    { key: "corr", label: "Corruption (0–100)", f: (s) => (s.corr != null ? fmt1(s.corr) : "–") },
+    { key: "life", label: "Life expectancy, avg", f: (s) => (s.life != null ? fmt1(s.life) : "–") },
+    { key: "top1", label: "Top 1% share, avg %", f: (s) => (s.top1 != null ? fmt1(s.top1) : "–") },
+    { key: "efwLast", label: "Fraser, latest", f: (s) => (s.efwLast != null ? `${fmt1(s.efwLast)} (${s.efwYear})` : "–") },
+    { key: "main", label: "Years in each model", f: null },
+  ];
+  function renderTable() {
+    const rows = data.countries.filter((c) => state.shown.has(c.iso)).map(countrySummary);
+    const { key, dir } = state.sort;
+    rows.sort((a, b) => {
+      const va = a[key], vb = b[key];
+      if (va == null) return 1; if (vb == null) return -1;
+      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+    });
+    const t = d3.select("#table");
+    t.selectAll("thead").data([0]).join("thead").selectAll("tr").data([0]).join("tr")
+      .selectAll("th").data(COLS).join("th").text((c) => c.label + (state.sort.key === c.key ? (dir > 0 ? " ▲" : " ▼") : ""))
+      .on("click", (ev, c) => { if (c.key === "main") return; state.sort = { key: c.key, dir: state.sort.key === c.key ? -dir : (c.key === "name" ? 1 : -1) }; renderTable(); });
+    const tr = t.selectAll("tbody").data([0]).join("tbody").selectAll("tr").data(rows, (s) => s.iso).join("tr")
+      .classed("sel", (s) => s.iso === state.highlight).on("click", (ev, s) => toggleHighlight(s.iso));
+    tr.selectAll("td").data((s) => COLS.map((c) => ({ c, s }))).join("td").each(function ({ c, s }) {
+      const td = d3.select(this);
+      if (c.f) { td.text(c.f(s)); return; }
+      const total = d3.sum(Object.values(s.counts));
+      td.html(`<span class="strip" title="${Object.entries(s.counts).map(([k, n]) => `${MODEL_BY_KEY[k].label}: ${n} years`).join("\n")}">` +
+        MODELS.filter((mm) => s.counts[mm.key]).map((mm) => `<span style="width:${(100 * s.counts[mm.key]) / total}%;background:${mm.color}"></span>`).join("") + "</span>");
+    });
+  }
+
+  function renderAll(heavy) {
+    if (heavy) recompute();
+    renderLede(); renderIndicators(); renderFactors(); renderLines(); renderBars(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+  }
+  recompute();
+  renderAll(false);
+})();

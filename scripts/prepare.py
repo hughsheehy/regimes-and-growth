@@ -1,0 +1,134 @@
+"""Build docs/data.json from the three public sources.
+
+Run scripts/fetch.sh first; it puts the raw files in raw/ (not committed).
+
+    uv run --with pandas --with openpyxl python scripts/prepare.py
+
+Nothing is interpolated: a year with no figure in a source stays null.
+"""
+import json
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "raw"
+OUT = ROOT / "docs" / "data.json"
+
+FIRST, LAST = 1900, 2024  # Maddison stops in 2022; V-Dem and Fraser run later
+
+# ISO code -> (display name, region, name in Fraser's 1950-65 sheet)
+COUNTRIES = {
+    "ESP": ("Spain", "Europe", "Spain"),
+    "PRT": ("Portugal", "Europe", "Portugal"),
+    "FRA": ("France", "Europe", "France"),
+    "ITA": ("Italy", "Europe", "Italy"),
+    "GRC": ("Greece", "Europe", "Greece"),
+    "DEU": ("Germany", "Europe", "Germany"),
+    "AUT": ("Austria", "Europe", "Austria"),
+    "CHE": ("Switzerland", "Europe", "Switzerland"),
+    "NLD": ("Netherlands", "Europe", "Netherlands"),
+    "GBR": ("United Kingdom", "Europe", "United Kingdom"),
+    "IRL": ("Ireland", "Europe", "Ireland"),
+    "DNK": ("Denmark", "Europe", "Denmark"),
+    "NOR": ("Norway", "Europe", "Norway"),
+    "SWE": ("Sweden", "Europe", "Sweden"),
+    "FIN": ("Finland", "Europe", "Finland"),
+    "POL": ("Poland", "Europe", "Poland"),
+    "RUS": ("Russia / USSR", "Europe", "Russia"),
+    "USA": ("United States", "Americas", "United States"),
+    "CAN": ("Canada", "Americas", "Canada"),
+    "MEX": ("Mexico", "Americas", "Mexico"),
+    "CUB": ("Cuba", "Americas", None),
+    "VEN": ("Venezuela", "Americas", "Venezuela"),
+    "BRA": ("Brazil", "Americas", "Brazil"),
+    "CHL": ("Chile", "Americas", "Chile"),
+    "ARG": ("Argentina", "Americas", "Argentina"),
+    "CHN": ("China", "Asia and Oceania", "China"),
+    "JPN": ("Japan", "Asia and Oceania", "Japan"),
+    "KOR": ("South Korea", "Asia and Oceania", "Korea, South"),
+    "VNM": ("Vietnam", "Asia and Oceania", None),
+    "SGP": ("Singapore", "Asia and Oceania", "Singapore"),
+    "IND": ("India", "Asia and Oceania", "India"),
+    "AUS": ("Australia", "Asia and Oceania", "Australia"),
+}
+
+
+def r(x, nd):
+    return None if pd.isna(x) else round(float(x), nd)
+
+
+def main():
+    years = list(range(FIRST, LAST + 1))
+
+    mad = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
+    mad = mad[mad.countrycode.isin(COUNTRIES)].set_index(["countrycode", "year"]).gdppc
+
+    vcols = ["country_text_id", "year", "v2x_libdem", "v2x_regime", "v2clstown_osp",
+             "v2x_corr", "v2svindep"]
+    vdem = pd.read_csv(RAW / "V-Dem-CY-Full+Others-v16.csv", usecols=vcols, low_memory=False)
+    vdem = vdem[vdem.country_text_id.isin(COUNTRIES)].set_index(["country_text_id", "year"])
+
+    efw = pd.read_excel(RAW / "EFW_2026_For_Researchers.xlsx", sheet_name="EFW Panel Dataset")
+    efw = efw.iloc[:, :4]
+    efw.columns = ["year", "iso", "name", "efw"]
+    efw = efw.dropna(subset=["efw"]).set_index(["iso", "year"]).efw
+
+    hist = pd.read_excel(RAW / "EFW_2026_For_Researchers.xlsx", sheet_name="EFW Ratings 1950-1965")
+    hist.columns = ["year", "name", "efw"]
+    hist = hist.dropna(subset=["efw"]).set_index(["name", "year"]).efw
+
+    life = pd.read_csv(RAW / "life-expectancy.csv")
+    life = life[life.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
+    top1 = pd.read_csv(RAW / "income-share-top-1-before-tax-wid.csv")
+    top1 = top1[top1.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
+
+    out = []
+    for iso, (name, region, fraser_name) in COUNTRIES.items():
+        def col(series, key, nd):
+            return [r(series.get((key, y)), nd) for y in years]
+
+        def vcol(var, nd):
+            return [r(vdem[var].get((iso, y)), nd) for y in years]
+
+        fh = [None] * len(years)
+        if fraser_name:
+            for i, y in enumerate(years):
+                if (fraser_name, y) in hist.index and y < 1970:
+                    fh[i] = r(hist[(fraser_name, y)], 2)
+
+        out.append({
+            "iso": iso,
+            "name": name,
+            "region": region,
+            "gdppc": col(mad, iso, 0),           # 2011 international dollars
+            "libdem": vcol("v2x_libdem", 3),      # 0-1
+            "regime": vcol("v2x_regime", 0),      # 0 closed aut, 1 electoral aut, 2 electoral dem, 3 liberal dem
+            "stown": vcol("v2clstown_osp", 2),    # 0 state owns almost all ... 4 very little
+            "corr": vcol("v2x_corr", 3),          # 0 clean ... 1 corrupt
+            "indep": vcol("v2svindep", 0),        # 1 independent, 0 dependent territory
+            "efw": col(efw, iso, 2),              # Fraser panel 1970-2024
+            "efw_hist": fh,                       # Fraser's separate 1950-65 estimates
+            "life": col(life, iso, 1),            # life expectancy at birth, years
+            "top1": col(top1, iso, 1),            # top 1% share of pre-tax income, %
+        })
+
+    meta = {
+        "first": FIRST,
+        "last": LAST,
+        "lastIncome": int(mad.reset_index().year.max()),
+        "sources": {
+            "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
+            "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
+            "life": "Life expectancy: Riley (2005), Zijdeman et al. (2015), HMD, UN WPP (2024), via Our World in Data",
+            "top1": "Top 1% pre-tax income share: World Inequality Database (2026), via Our World in Data",
+            "fraser": "Economic Freedom of the World 2026 dataset (Gwartney, Lawson, Murphy & Mitchell 2026)",
+        },
+    }
+    OUT.write_text(json.dumps({"meta": meta, "years": years, "countries": out},
+                              separators=(",", ":")))
+    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB, {len(out)} countries)")
+
+
+if __name__ == "__main__":
+    main()
