@@ -147,6 +147,10 @@ def main():
         add = {("IRL", y): irl[y] * k for y in range(FIRST, 1913) if y in irl.index and y not in have}
         irl_filled = sorted(y for _, y in add)
         mad = pd.concat([mad.dropna(), pd.Series(add, name="gdppc").rename_axis(["countrycode", "year"])]).sort_index()
+    # Ireland against the United Kingdom, 1842-1913, for the separate chart.
+    mad_all = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
+    gbr = mad_all[mad_all.countrycode == "GBR"].set_index("year").gdppc
+    irl_uk = [[int(y), round(float(irl[y] * k)), round(float(gbr[y]))] for y in irl.index if y in gbr.index and pd.notna(gbr[y])] if irl_filled else []
 
     vcols = ["country_text_id", "year", "v2x_libdem", "v2x_regime", "v2clstown_osp",
              "v2x_corr", "v2svindep"]
@@ -246,6 +250,7 @@ def main():
         "lastIncome": int(mad.reset_index().year.max()),
         "maddisonLast": mad_last,
         "irlFilled": irl_filled,
+        "irlUk": irl_uk,                      # [year, Ireland, United Kingdom], 2011 dollars
         "sources": {
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",

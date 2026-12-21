@@ -54,7 +54,8 @@ The page leads with three findings, each with one chart and fixed methods:
 
 A table in the method notes shows how each finding changes under the
 alternative choices that were tried. Further charts are in a collapsed
-"More charts" section.
+"More charts" section. It includes a chart of Ireland against the United Kingdom, 1842–1913,
+from Andersson and Lennard's Irish estimates and Maddison.
 
 ## Data
 

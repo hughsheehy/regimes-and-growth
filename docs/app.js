@@ -748,7 +748,51 @@
   function renderAll(heavy) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
-    renderLede(); renderHowTo(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+    renderLede(); renderHowTo(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable(); renderIreland();
+  }
+
+  // ---------- Ireland and the UK before independence ----------
+  function renderIreland() {
+    const rows = (data.meta.irlUk || []).map(([y, ie, uk]) => ({ y, ie, uk, r: ie / uk }));
+    if (!rows.length) return;
+    const W = 960, H1 = 280, H2 = 170, gap = 36, m = { t: 12, r: 175, b: 28, l: 64 }, H = m.t + H1 + gap + H2 + m.b;
+    const svg = d3.select("#ireland").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    const x = d3.scaleLinear().domain(d3.extent(rows, (d) => d.y)).range([m.l, W - m.r]);
+    const y1 = d3.scaleLog().domain([1000, 10000]).range([m.t + H1, m.t]);
+    const top2 = m.t + H1 + gap, y2 = d3.scaleLinear().domain([0.2, 0.8]).range([top2 + H2, top2]);
+    const IE = "#2f9e72", UK = "#2b6cb0";
+    // famine band
+    [[y1.range()[1], y1.range()[0]], [top2, top2 + H2]].forEach(([a, b]) =>
+      svg.append("rect").attr("x", x(1845)).attr("width", x(1852) - x(1845)).attr("y", a).attr("height", b - a).attr("fill", "currentColor").attr("opacity", 0.07));
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`)
+      .call(d3.axisLeft(y1).tickValues([1000, 2000, 3000, 5000, 8000]).tickFormat((d) => "$" + d3.format(",")(d)).tickSize(-(W - m.l - m.r)));
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`)
+      .call(d3.axisLeft(y2).ticks(6).tickFormat(d3.format(".0%")).tickSize(-(W - m.l - m.r)));
+    svg.append("g").attr("class", "axis").attr("transform", `translate(0,${top2 + H2})`).call(d3.axisBottom(x).tickFormat(d3.format("d")).ticks(8));
+    const line = (f, yS) => d3.line().x((d) => x(d.y)).y((d) => yS(f(d)));
+    svg.append("path").datum(rows).attr("fill", "none").attr("stroke", UK).attr("stroke-width", 2.2).attr("d", line((d) => d.uk, y1));
+    svg.append("path").datum(rows).attr("fill", "none").attr("stroke", IE).attr("stroke-width", 2.2).attr("d", line((d) => d.ie, y1));
+    svg.append("path").datum(rows).attr("fill", "none").attr("stroke", "currentColor").attr("stroke-width", 2).attr("d", line((d) => d.r, y2));
+    const last = rows[rows.length - 1];
+    svg.append("text").attr("x", x(last.y) + 6).attr("y", y1(last.uk) + 4).attr("fill", UK).text(`United Kingdom $${d3.format(",")(last.uk)}`);
+    svg.append("text").attr("x", x(last.y) + 6).attr("y", y1(last.ie) + 4).attr("fill", IE).text(`Ireland $${d3.format(",")(last.ie)}`);
+    svg.append("text").attr("x", x(last.y) + 6).attr("y", y2(last.r) + 4).text(`${d3.format(".0%")(last.r)} in ${last.y}`);
+    svg.append("text").attr("x", m.l).attr("y", top2 - 10).style("opacity", 0.7).text("Irish income per person as a share of the UK's");
+    svg.append("text").attr("x", (x(1845) + x(1852)) / 2).attr("y", m.t + 14).attr("text-anchor", "middle").style("opacity", 0.6).style("font-size", "12px").text("Famine");
+    // hover
+    svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
+      .on("mousemove", (ev) => {
+        const yr = Math.round(x.invert(d3.pointer(ev, svg.node())[0]));
+        const d = rows.find((q) => q.y === yr); if (!d) return;
+        showTip(ev, `<strong>${d.y}</strong><br>Ireland $${d3.format(",")(d.ie)} · United Kingdom $${d3.format(",")(d.uk)}<br>Ireland ${d3.format(".0%")(d.r)} of the UK`);
+      }).on("mouseleave", hideTip);
+    const at = (yr) => rows.find((d) => d.y === yr), pc = (yr) => d3.format(".0%")(at(yr).r);
+    const peak = rows.reduce((a, b) => (b.r > a.r ? b : a));
+    const low = rows.reduce((a, b) => (b.r < a.r ? b : a));
+    d3.select("#ireland-note").text(
+      `Irish income per person was ${pc(1842)} of the UK's in 1842 and fell to ${d3.format(".0%")(low.r)} in ${low.y}, during the Famine. It then caught up, to ${d3.format(".0%")(peak.r)} in ${peak.y}, partly because emigration and famine deaths halved the population (8.3 million in 1845, 4.3 million in 1913), and slipped back to ${pc(1913)} by 1913, when Irish output stalled. ` +
+      `Caveats: the two lines come from different sources and methods, and Maddison's UK series for these years may itself include Ireland, which would make the gap with Britain alone somewhat larger than shown.`);
   }
   recompute();
   renderAll(false);
