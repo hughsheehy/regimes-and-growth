@@ -504,7 +504,7 @@
     d3.select("#bars-title").text(O().title);
     d3.select("#bars-what").text(O().what);
     d3.select("#bars-note").text(
-      `${O().short} from ${state.from} to ${state.to}, credited to the model of ${state.lag === 0 ? "the same year" : state.lag === 1 ? "the year before" : "five years before"} the start of each change. ` +
+      `${O().short} from ${state.from} to ${state.to}, credited to the model the country had ${state.lag === 0 ? "at the end of" : state.lag === 1 ? "at the start of" : "five years before the start of"} each change. ` +
       "Bars are averages; whiskers are 95% intervals from a bootstrap that resamples whole countries. A whisker crossing zero means the data cannot tell the model apart from the benchmark." +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
   }

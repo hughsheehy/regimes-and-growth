@@ -20,14 +20,15 @@
     <div class="row">
       <label>From <select id="from"></select></label>
       <label>To <select id="to"></select></label>
-      <label>Each change is credited to the model of
+      <label>Credit each year's growth to the model the country had
         <select id="lag">
-          <option value="0">the same year</option>
-          <option value="1" selected>the year before</option>
-          <option value="5">five years before</option>
+          <option value="1" selected>at the start of the year</option>
+          <option value="0">at the end of the year</option>
+          <option value="5">five years earlier</option>
         </select>
       </label>
     </div>
+    <p class="note">For growth from 1946 to 1947, "at the start of the year" uses the 1946 model. That way a crisis that topples a government is blamed on the government it toppled, not on its successor. "Five years earlier" allows for policies that take years to work.</p>
     <fieldset>
       <legend>Countries shown in the charts</legend>
       <div class="buttons">
@@ -231,7 +232,7 @@
       <li><strong>The same-year average</strong> is the benchmark for income growth: the average growth of all the countries in the data in that same year. It takes out the era (wars, the Depression, the post-war boom, 2008) without anything more elaborate. An earlier version also adjusted for each country's starting income; it was dropped because, if a model helped make countries rich, that adjustment takes away its credit. The robustness table shows what it and other benchmarks give.</li>
       <li id="hdi-note"><strong>* The human development index (HDI)</strong> is a composite, built here the way Leandro Prados de la Escosura builds his historical index (<em>Human Development and the Path to Freedom</em>, 2022) but with one part left out. It is the geometric mean of three scores, each from 0 to 1: health, life expectancy scaled between 20 and 85 years; education, mean years of schooling scaled between 0 and 15; income, the log of GDP per person scaled between $100 and $47,000 at 1990 prices (converted to Maddison's 2011 dollars). It is shown multiplied by 100, every five years, where all three parts exist. Prados de la Escosura's "augmented" version, published by Our World in Data, adds a fourth score, V-Dem's liberal democracy index: that would make democracies score higher by construction, which is circular on a page that compares regimes, so it is left out here. The index still contains income and life expectancy, so it overlaps with both of the other outcomes; a geometric mean also means a low score on one part pulls the whole index down more than an average would. This is a reconstruction, not his published series.</li>
       <li>Life expectancy and HDI gains use the change between two published figures (up to five years apart, as a rate per decade), weighted by the years it covers. They are compared with the average change of the countries in the data over the same years <em>and</em> at a similar starting level: within five-year bands of life expectancy, or ten-point bands of the HDI. A straight-line adjustment, as used for income, does not fit here: HDI gains are fastest in the middle of the scale and slow at both ends, so a straight line over-predicted gains for the countries near the top (mostly market democracies) and under-predicted them for those in the middle (many autocracies). In an earlier version that made market autocracies look clearly better on the HDI; with like-for-like bands the difference disappears.</li>
-      <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
+      <li>By default each year's growth is credited to the model the country had at the start of the year, so that a crisis that topples a government is not blamed on its successor. You can switch to the model at the end of the year or five years earlier.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
       <li>The health and education view compares levels, not changes, so nothing has to compound. Its index is the HDI without the income part: the geometric mean of the health and education scores, times 100. Each figure is compared with the average for countries in the same year and the same band of log income (0.25 wide, so incomes within about 28%), by year and band effects. Income is held equal this way rather than adjusted along a line, because health and schooling rise steeply with income in poor countries and flatten out in rich ones. It asks which models turned income into longer and better-educated lives, not which made countries richer. Reverse effects are possible here too: healthier, better-schooled people can also sustain a particular kind of government.</li>
       <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers do not set the benchmark. By default major oil and gas exporters are left out, both as switchers and as comparisons (Algeria, Angola, Bahrain, Republic of the Congo, Equatorial Guinea, Gabon, Iran, Iraq, Kuwait, Libya, Nigeria, Oman, Qatar, Saudi Arabia, Sudan, Trinidad and Tobago, United Arab Emirates, Venezuela, Yemen): their income follows the oil price far more than any model, and many of them have state-dominated economies, so in an oil boom they made every market reform look bad. Growth studies often leave them out for the same reason (Mankiw, Romer and Weil 1992).</li>
@@ -243,14 +244,14 @@
     <div class="table-wrap"><table class="robust">
       <thead><tr><th>Finding</th><th>Version</th><th>Result</th></tr></thead>
       <tbody>
-        <tr><td rowspan="5">1a. Democracies taken together, versus the benchmark (points a year)</td><td>Main: same-year average, model of the year before</td><td>+0.23 (+0.03 to +0.44)*</td></tr>
-        <tr><td>Model of the same year</td><td>+0.25 (+0.04 to +0.46)*</td></tr>
-        <tr><td>Model five years before</td><td>+0.18 (−0.01 to +0.38)</td></tr>
+        <tr><td rowspan="5">1a. Democracies taken together, versus the benchmark (points a year)</td><td>Main: same-year average, model at the start of the year</td><td>+0.23 (+0.03 to +0.44)*</td></tr>
+        <tr><td>Model at the end of the year</td><td>+0.25 (+0.04 to +0.46)*</td></tr>
+        <tr><td>Model five years earlier</td><td>+0.18 (−0.01 to +0.38)</td></tr>
         <tr><td>1950 onwards only</td><td>+0.25 (+0.02 to +0.49)*</td></tr>
         <tr><td>Same-year average adjusted for starting income (the earlier "expected" growth)</td><td>+0.11 (−0.05 to +0.27)</td></tr>
-        <tr><td rowspan="6">1b. Separate models: market democracies; models clearly different (points a year)</td><td>Main: same-year average, model of the year before</td><td>+0.2 (0.0 to +0.4); none clear</td></tr>
-        <tr><td>Model of the same year</td><td>+0.2 (0.0 to +0.4); colonies −0.3*</td></tr>
-        <tr><td>Model five years before</td><td>+0.1 (−0.1 to +0.4); none clear</td></tr>
+        <tr><td rowspan="6">1b. Separate models: market democracies; models clearly different (points a year)</td><td>Main: same-year average, model at the start of the year</td><td>+0.2 (0.0 to +0.4); none clear</td></tr>
+        <tr><td>Model at the end of the year</td><td>+0.2 (0.0 to +0.4); colonies −0.3*</td></tr>
+        <tr><td>Model five years earlier</td><td>+0.1 (−0.1 to +0.4); none clear</td></tr>
         <tr><td>1950 onwards only</td><td>+0.2 (0.0 to +0.5); colonies −0.5*</td></tr>
         <tr><td>Same-year average adjusted for starting income (the earlier "expected" growth)</td><td>+0.1 (−0.1 to +0.2); none clear</td></tr>
         <tr><td>One long-run average for all years (1.9% a year), not the same year</td><td>+0.3 (+0.1 to +0.5)*; credits rich democracies for the post-war boom</td></tr>
