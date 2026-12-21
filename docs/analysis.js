@@ -258,7 +258,95 @@
     });
   }
 
-  const api = { OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
+  // ---------- before and after a change of model ----------
+  // Each kind of switch: which side of the line a country-year is on.
+  // null = not classifiable (no V-Dem figure, or not independent).
+  const SWITCHES = {
+    to_dem: { label: "to democracy", from: "autocracy", to: "democracy", side: (c, i) => (c.indep[i] !== 1 || c.regime[i] == null ? null : c.regime[i] >= 2) },
+    to_aut: { label: "to autocracy", from: "democracy", to: "autocracy", side: (c, i) => (c.indep[i] !== 1 || c.regime[i] == null ? null : c.regime[i] < 2) },
+    to_market: { label: "to a market economy", from: "a mixed or state-run economy", to: "a market economy", side: (c, i) => (c.indep[i] !== 1 || c.stown[i] == null ? null : c.stown[i] >= MARKET_FROM) },
+    from_market: { label: "away from a market economy", from: "a market economy", to: "a mixed or state-run economy", side: (c, i) => (c.indep[i] !== 1 || c.stown[i] == null ? null : c.stown[i] < MARKET_FROM) },
+  };
+
+  // An event is a year t when a country crosses to the new side after at least
+  // `settled` years in a row on the old side. Whatever happens afterwards
+  // (including switching back) is kept: the question is what followed the switch.
+  // Income is compared with year t-1: for each horizon h, the change in log
+  // income from t-1 to t+h, minus the average change over the same years in
+  // the comparison countries: those on the old side in t-1 that did not
+  // cross at any point from t to t+h.
+  function switchEvents(data, opts) {
+    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true } = opts;
+    const S = SWITCHES[kind];
+    const y0 = data.years[0], n = data.years.length;
+    const C = data.countries;
+    const side = C.map((c) => data.years.map((_, i) => S.side(c, i)));
+    const lny = C.map((c) => c.gdppc.map((v) => (v == null ? null : Math.log(v))));
+    // first year index at or after i where the country is on the new side (or not classifiable)
+    const crossAt = side.map((sd) => {
+      const out = new Array(n).fill(n);
+      for (let i = n - 1; i >= 0; i--) out[i] = sd[i] === false ? (i + 1 < n ? out[i + 1] : n) : i;
+      return out;
+    });
+    const events = [];
+    C.forEach((c, ci) => {
+      for (let i = settled; i < n; i++) {
+        const yr = y0 + i;
+        if (yr < from || yr > to || side[ci][i] !== true) continue;
+        let ok = true;
+        for (let k = 1; k <= settled; k++) if (side[ci][i - k] !== false) { ok = false; break; }
+        if (!ok || lny[ci][i - 1] == null) continue;
+        const path = {};
+        for (let h = -pre; h <= post; h++) {
+          const j = i + h;
+          if (j < 0 || j >= n || lny[ci][j] == null) continue;
+          // comparison: on the old side at t-1, no crossing from t to t+max(h,0)
+          const last = i + Math.max(h, 0);
+          const diffs = [];
+          for (let k = 0; k < C.length; k++) {
+            if (k === ci || side[k][i - 1] !== false || crossAt[k][i] <= last) continue;
+            if (sameRegion && C[k].region !== c.region) continue;
+            const a = lny[k][i - 1], b = lny[k][j];
+            if (a == null || b == null) continue;
+            // similar income at the start: within a factor of exp(match)
+            if (Math.abs(a - lny[ci][i - 1]) > match) continue;
+            diffs.push(b - a);
+          }
+          // the median comparison country, so that a few oil booms or wars
+          // among the comparison countries do not set the benchmark
+          if (diffs.length >= 3) path[h] = 100 * ((lny[ci][j] - lny[ci][i - 1]) - quantile(diffs.sort((p, q) => p - q), 0.5));
+        }
+        events.push({ c: ci, iso: c.iso, name: c.name, year: yr, path });
+      }
+    });
+    const hs = [];
+    for (let h = -pre; h <= post; h++) hs.push(h);
+    const meanAt = (evs, h) => {
+      let s = 0, m = 0;
+      for (const e of evs) if (e.path[h] != null) { s += e.path[h]; m++; }
+      return m ? { v: s / m, n: m } : null;
+    };
+    // bootstrap over countries (a country can have several events)
+    const byC = new Map();
+    events.forEach((e) => { if (!byC.has(e.c)) byC.set(e.c, []); byC.get(e.c).push(e); });
+    const ids = [...byC.keys()];
+    const rand = rng(seed);
+    const draws = hs.map(() => []);
+    for (let r = 0; r < reps && ids.length; r++) {
+      const sample = [];
+      for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
+      hs.forEach((h, k) => { const m = meanAt(sample, h); if (m) draws[k].push(m.v); });
+    }
+    const pct = (x) => 100 * (Math.exp(x / 100) - 1); // log points -> percent
+    const series = hs.map((h, k) => {
+      const m = meanAt(events, h);
+      const d = draws[k].sort((a, b) => a - b);
+      return m && m.n >= 5 ? { h, v: pct(m.v), n: m.n, lo: pct(quantile(d, 0.025)), hi: pct(quantile(d, 0.975)) } : null;
+    }).filter(Boolean);
+    return { kind, label: S.label, events, series, countries: ids.length };
+  }
+
+  const api = { SWITCHES, switchEvents, OUTCOMES, MODELS, MODEL_BY_KEY, FACTORS, STATE_RUN_BELOW, MARKET_FROM, economy, classify,
     observations, residuals, analyse, factorEffects };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analysis = api;

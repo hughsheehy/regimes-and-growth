@@ -1,7 +1,7 @@
 /* global d3, Analysis */
 (async function () {
   "use strict";
-  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
+  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
 
   const data = await (await fetch("data.json")).json();
   const Y0 = data.years[0];
@@ -13,7 +13,7 @@
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
     sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false, horizon: "year",
-    outcome: "income", linesMode: "level",
+    outcome: "income", linesMode: "level", switchKind: "to_dem", switchCompare: "region",
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
@@ -88,6 +88,8 @@
   toSel.on("change", function () { state.to = +this.value; if (state.to <= state.from) { state.from = 1900; fromSel.property("value", 1900); } renderAll(true); });
   d3.select("#outcome").on("change", function () { state.outcome = this.value; renderAll(true); });
   d3.select("#lines-mode").on("change", function () { state.linesMode = this.value; renderLines(); });
+  d3.select("#switch-kind").on("change", function () { state.switchKind = this.value; renderSwitch(); });
+  d3.select("#switch-compare").on("change", function () { state.switchCompare = this.value; renderSwitch(); });
   d3.select("#lag").on("change", function () { state.lag = +this.value; renderAll(true); });
   d3.select("#measure").on("change", function () { state.measure = this.value; renderBars(); });
   d3.select("#compass-colour").on("change", function () { state.compassColour = this.value; renderCompass(); });
@@ -423,10 +425,21 @@
           grp.append("circle").attr("cx", x(p.y)).attr("cy", yS(p.v)).attr("r", 2.2).attr("fill", p.m ? MODEL_BY_KEY[p.m].color : "#bbb");
       });
     });
-    // end labels, nudged apart
-    const ends = series.map((s) => { const p = s.pts[s.pts.length - 1]; return { s, y: yS(p.v), x: x(p.y), v: p.v }; })
+    // end labels, nudged apart; with too many lines to label, only the
+    // highlighted country is labelled (hover shows the rest)
+    const MAX_LABELS = 22;
+    let ends = series.map((s) => { const p = s.pts[s.pts.length - 1]; return { s, y: yS(p.v), x: x(p.y), v: p.v }; })
       .sort((a, b) => a.y - b.y);
+    if (ends.length > MAX_LABELS) ends = ends.filter((e) => e.s.c.iso === state.highlight);
     for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 12) ends[k].y = ends[k - 1].y + 12;
+    // keep the stack inside the chart: push it back up from the bottom if needed
+    const over = ends.length ? ends[ends.length - 1].y - (H - m.b) : 0;
+    if (over > 0) for (let k = ends.length - 1; k >= 0; k--) {
+      const limit = k === ends.length - 1 ? H - m.b : ends[k + 1].y - 12;
+      if (ends[k].y > limit) ends[k].y = limit;
+    }
+    d3.select("#lines-labels-note").text(series.length > MAX_LABELS
+      ? `${series.length} countries: too many to label. Hover over a line to see which it is, or click one to highlight and label it.` : "");
     g.selectAll("text.end").data(ends).join("text").attr("class", (d) => state.highlight && state.highlight !== d.s.c.iso ? "dim" : null)
       .attr("x", (d) => d.x + 6).attr("y", (d) => d.y + 4).style("cursor", "pointer")
       .text((d) => `${d.s.c.name} ${L.fmt(d.v)}`).on("click", (ev, d) => toggleHighlight(d.s.c.iso));
@@ -487,6 +500,47 @@
         ? `Expected growth here: the average growth of the countries in the data that same year, ${result.beta < 0 ? "minus" : "plus"} about ${fmt2(Math.abs(result.beta) * Math.LN2)} points a year for each doubling of income above the typical country that year (${result.beta < 0 ? "plus" : "minus"} as much for each halving below it).`
         : O().catchUp(result.beta)) +
       (hl ? ` Diamonds: ${hl}'s own average in each model.` : " Highlight a country to see its own average in each model."));
+  }
+
+  // ---------- before and after a switch ----------
+  function renderSwitch() {
+    const r = switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to, sameRegion: state.switchCompare === "region" });
+    const S = SWITCHES[state.switchKind];
+    const W = 960, H = 380, m = { t: 16, r: 30, b: 40, l: 56 };
+    const svg = d3.select("#switch").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
+    svg.selectAll("*").remove();
+    if (r.series.length < 2) {
+      d3.select("#switch-note").text(`Too few switches ${S.label} between ${state.from} and ${state.to} to show.`);
+      d3.select("#switch-list").text("");
+      return;
+    }
+    const x = d3.scaleLinear().domain([-10, 25]).range([m.l, W - m.r]);
+    const lo = d3.min(r.series, (p) => p.lo), hi = d3.max(r.series, (p) => p.hi);
+    const y = d3.scaleLinear().domain([Math.min(-5, lo), Math.max(5, hi)]).nice().range([H - m.b, m.t]);
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(7).tickFormat((d) => (d === 0 ? "switch" : d > 0 ? "+" + d : d)).tickSize(-(H - m.t - m.b)));
+    svg.append("g").attr("class", "axis grid").attr("transform", `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(7).tickFormat((d) => signed(d).replace(".0", "") + "%").tickSize(-(W - m.l - m.r)));
+    svg.append("text").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").style("opacity", 0.7).text("years before and after the switch");
+    svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "currentColor").attr("opacity", 0.6);
+    svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "currentColor").attr("stroke-dasharray", "4 4").attr("opacity", 0.6);
+    const col = "#2b6cb0";
+    svg.append("path").datum(r.series).attr("fill", col).attr("opacity", 0.15)
+      .attr("d", d3.area().x((p) => x(p.h)).y0((p) => y(p.lo)).y1((p) => y(p.hi)));
+    svg.append("path").datum(r.series).attr("fill", "none").attr("stroke", col).attr("stroke-width", 2.5)
+      .attr("d", d3.line().x((p) => x(p.h)).y((p) => y(p.v)));
+    svg.selectAll("circle.sw").data(r.series).join("circle").attr("class", "sw").attr("cx", (p) => x(p.h)).attr("cy", (p) => y(p.v)).attr("r", 7).attr("fill", "transparent")
+      .on("mousemove", (ev, p) => showTip(ev, `<strong>${p.h === 0 ? "Year of the switch" : (p.h > 0 ? p.h + " years after" : -p.h + " years before")}</strong><br>${signed(p.v)}% (likely between ${signed(p.lo)}% and ${signed(p.hi)}%)<br>${p.n} switches with data`))
+      .on("mouseleave", hideTip);
+    const at = (h) => r.series.find((p) => p.h === h);
+    const clear = (p) => p && (p.lo > 0 || p.hi < 0);
+    const say = (h) => { const p = at(h); return p ? `${signed(p.v)}% after ${h} years (likely between ${signed(p.lo)}% and ${signed(p.hi)}%${clear(p) ? "" : ", so it could be zero"})` : null; };
+    d3.select("#switch-note").text(
+      `${r.events.length} switches ${S.label} in ${r.countries} countries, ${state.from}–${state.to}. Income compared with the year before the switch: ` +
+      [say(10), say(25)].filter(Boolean).join("; ") + ". " +
+      (at(25) && at(25).n < 25 ? `Only ${at(25).n} switches can be followed for 25 years, so the later part of the line rests on few countries. ` : "") +
+      "Switches are not random: countries often change model in a crisis, a war or a boom, and those circumstances, not the new model, can explain what follows.");
+    d3.select("#switch-list").text(r.events.map((e) => `${e.name} ${e.year}`).join(", "));
   }
 
   // ---------- compass ----------
@@ -654,7 +708,7 @@
   function renderAll(heavy) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
-    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderCompass(); renderScatter(); renderFraser(); renderTable();
+    renderLede(); renderIndicators(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderCompass(); renderScatter(); renderFraser(); renderTable();
   }
   recompute();
   renderAll(false);

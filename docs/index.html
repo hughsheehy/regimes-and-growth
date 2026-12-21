@@ -67,6 +67,7 @@
     <p class="note" id="lines-note"></p>
     <div class="legend" id="legend-lines"></div>
     <div id="lines" class="chart"></div>
+    <p class="note" id="lines-labels-note"></p>
   </section>
 
   <section class="card">
@@ -82,6 +83,30 @@
     </div>
     <div id="bars" class="chart"></div>
     <p class="note" id="bars-note"></p>
+  </section>
+
+  <section class="card" id="switch-card">
+    <h2>Before and after a change of model</h2>
+    <p class="note">A slower but more direct test. Each line follows countries' income from ten years before they switched model to 25 years after, compared with countries that did not switch. Year 0 is the first year on the new side, after at least five years in a row on the old side. Each country's income is set against the median change over the same years in comparison countries that were on the old side the year before the switch, did not cross over during the years being compared, and had an income within a factor of two at the start (and, by default, are in the same region). Whatever happened after the switch counts, including switching back. A flat line before year 0 is a good sign: it means switchers were not already pulling ahead or falling behind. The shaded band is the 95% range from a bootstrap of whole countries.</p>
+    <div class="row">
+      <label>Switch
+        <select id="switch-kind">
+          <option value="to_dem" selected>to democracy</option>
+          <option value="to_aut">to autocracy</option>
+          <option value="to_market">to a market economy</option>
+          <option value="from_market">away from a market economy</option>
+        </select>
+      </label>
+      <label>Compared with
+        <select id="switch-compare">
+          <option value="region" selected>similar-income countries in the same region</option>
+          <option value="any">similar-income countries anywhere</option>
+        </select>
+      </label>
+    </div>
+    <div id="switch" class="chart"></div>
+    <p class="note" id="switch-note"></p>
+    <details class="note"><summary>Which switches are counted</summary><p id="switch-list"></p></details>
   </section>
 
   <section class="card" id="factors-card">
@@ -201,6 +226,7 @@
       <li>Life expectancy and HDI gains use the same method as growth: the change between two published figures (up to five years apart, as a rate per decade), compared with the average change of the countries in the data over the same years, adjusted for the starting level (a country that already lives long or scores high has less room to rise). Each change is weighted by the years it covers.</li>
       <li>By default growth is credited to the model of the year before, so that a crisis that topples a government is not blamed on its successor. You can switch to the same year or five years before.</li>
       <li>The 95% intervals come from 400 bootstrap samples of whole countries.</li>
+      <li>The before-and-after view is an event study, the standard way economists ask what followed a democratization or a market reform (for example Acemoglu, Naidu, Restrepo and Robinson, "Democracy Does Cause Growth", 2019). A switch is the first year on the new side of a line (democracy: V-Dem's Regimes of the World; market economy: state ownership 2.5 or above) after at least five years on the old side, in an independent country. Each switch is compared with the median comparison country, so that a few outliers among them, such as oil states in an oil boom, do not set the benchmark. Comparing with countries anywhere rather than in the same region changes some results a lot: market reforms in Africa and Latin America in the 1990s then look much worse, because they are compared with fast-growing Asian economies of similar income.</li>
       <li>The ten-year view averages each country's growth versus expected over each calendar decade with at least eight years of data (the 1900s, 1910s and so on) and compares it with the factor at the start of the decade. It smooths out single-year booms and slumps, but leaves far fewer data points, so its ranges are not narrower.</li>
       <li>The factor ranking regresses growth versus expected on each factor separately, scaled to one standard deviation, with intervals from 300 country bootstraps. "Each country with itself" removes each country's average level of both, so it asks whether a country grew faster in the years it had more of the factor. Fraser, life expectancy and inequality only count the years they have a published figure.</li>
     </ul>
