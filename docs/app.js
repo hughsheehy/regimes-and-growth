@@ -193,7 +193,8 @@
     d3.select("#lede").html(
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
-      `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li></ol>` +
+      `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
+      `<li><strong>Oil is a variance multiplier, not a guarantee.</strong> Finding oil can make a country extraordinarily rich or leave it far poorer and less healthy than its income suggests, depending on how it is managed. Norway ($8,655 in 1950) and Venezuela ($8,462) started virtually level; by 2022 Norway was at $88,366 (10×, life expectancy 82.6) and Venezuela at $5,267 (0.6×, 72.6). Gulf producers like Qatar ($149,171), the UAE ($77,204) and Oman (48× since 1950) sit near the top, while Yemen ($1,959), Sudan ($2,405) and Nigeria ($5,070, life expectancy 54.1) lag badly.</li></ol>` +
       `<div class="predictor-tables">` +
       `<h3>Top 5 predictors of faster growth 25 years later</h3>` +
       `<div class="table-wrap"><table class="predictors">` +
