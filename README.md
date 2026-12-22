@@ -65,9 +65,11 @@ The page leads with three points:
    democratization events for lacking three comparison countries.
 3. Oil can make a country very rich, or not: half of the ten richest
    countries in 2022 were big oil producers, yet 6 of the 19 major oil
-   exporters were poorer than the typical country. All six oil exporters among
-   the 30 richest were autocracies, which is why the checks are also run without them. These
-   figures are calculated from the data on the page.
+   exporters were poorer than the typical country. The six major oil exporters
+   among the 30 richest, all in the Gulf, were autocracies (Norway, a
+   democracy, is the exception among rich oil producers), which is why the
+   checks are also run without them. These figures are calculated from the
+   data on the page.
 
 A section further down asks what income bought: for the same income, people
 lived longer in market democracies and in state-run autocracies. Taken

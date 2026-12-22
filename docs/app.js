@@ -185,7 +185,8 @@
     const dollars = (v) => "$" + fmtInt(Math.round(v / 100) * 100);
     return `<strong>Oil can make a country very rich, or not.</strong> ${share} of the ten richest countries in ${y} were big oil producers (${list(top.map((c) => c.name))}). ` +
       `Yet ${poor.length} of the ${exporters.length} major oil exporters were poorer than the typical country (${dollars(median)} a person), namely ${list(poor.map((c) => c.name))}. ` +
-      `${richAut.length === richOil.length ? `All ${WORDS[richOil.length]}` : `${WORDS[richAut.length]} of the ${WORDS[richOil.length]}`} oil exporters among the 30 richest countries were autocracies, so oil raises autocracies' average income without saying much about the model; that is why the <a href="#method">checks</a> are also run with oil exporters left out.`;
+      `The ${WORDS[richOil.length]} major oil exporters among the 30 richest countries (${list(richOil.map((c) => c.name))}) ${richAut.length === richOil.length ? "were all autocracies" : `included ${WORDS[richAut.length]} autocracies`}; ` +
+      `Norway, a democracy, is the exception among rich oil producers. So oil raises autocracies' average income without saying much about the model, which is why the <a href="#method">checks</a> are also run with oil exporters left out.`;
   }
 
   // The three points at the top: income for 1 and 2, oil for 3.
