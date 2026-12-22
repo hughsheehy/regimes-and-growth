@@ -246,11 +246,11 @@
     const clear = rows.filter((r) => clearCI(r.adjCI));
     const said = clear.map((r) => `${PLURAL[r.key]} ${O().did} about <strong>${O().gap(r.adj)}</strong> than ${O().bench}`);
     const lead = clear.length === 0
-      ? `no model differs clearly from ${O().bench}.`
-      : `${list(said)}; no other model differs clearly from ${O().bench}.`;
+      ? ""
+      : `${list(said)}; no other model differs clearly from ${O().bench}. `;
     const ex = (clear.length ? clear : rows).slice().sort((p, q) => Math.abs(q.adj) - Math.abs(p.adj))[0];
     const G = result.groups, s2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
-    const pooled = !G ? "" : ` Taken together, democracies ${O().did} about <strong>${O().gap(G.dem.v)}</strong> (likely between ${s2(G.dem.ci[0])} and ${s2(G.dem.ci[1])}) and autocracies about ${O().gap(G.aut.v)} (${s2(G.aut.ci[0])} to ${s2(G.aut.ci[1])}) than ${O().bench}.`;
+    const pooled = !G ? "" : `Taken together, democracies ${O().did} about <strong>${O().gap(G.dem.v)}</strong> (likely between ${s2(G.dem.ci[0])} and ${s2(G.dem.ci[1])}) and autocracies about ${O().gap(G.aut.v)} (${s2(G.aut.ci[0])} to ${s2(G.aut.ci[1])}) than ${O().bench}.`;
     d3.select("#how-to-read-box").html(
       `<p class="answer">${state.from}–${state.to}: ${lead}${pooled}</p>` +
       `<div class="how-to-read" id="how-to-read"><strong>How to read the figures.</strong> ${O().explain()} Figures are in ${O().unit}. ` +
