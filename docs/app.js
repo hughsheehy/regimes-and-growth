@@ -4,6 +4,7 @@
   const { OIL, MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, givenIncome, GIVEN, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
 
   const data = await (await fetch("data.json")).json();
+  const maxIncome = d3.max(data.countries, (c) => d3.max(c.gdppc));
   const Y0 = data.years[0];
   const LAST_INCOME = data.meta.lastIncome;
   const idx = (y) => y - Y0;
@@ -118,9 +119,14 @@
 
   // ---------- derived per-country figures ----------
   let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), factors = null;
-  function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome }); }
+  let factorsDirty = true, summaryCache = null, moreTimer = null;
+  function recomputeFactors() {
+    factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome });
+    factorsDirty = false;
+  }
   function recompute() {
-    recomputeFactors();
+    factorsDirty = true;
+    summaryCache = null;
     result = analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: state.outcome });
     incomeResult = state.outcome === "income" ? result : analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: "income" });
     switches = { dem: switchEvents(data, { kind: "to_dem", from: state.from, to: state.to }), mkt: switchEvents(data, { kind: "from_market", from: state.from, to: state.to }) };
@@ -130,6 +136,13 @@
       a.s += o.w * result.residual[k]; a.n += o.w; acc.set(o.c, a);
     });
     excessByCountry = new Map([...acc].map(([c, a]) => [data.countries[c].iso, a.s / a.n]));
+  }
+
+  function getCountrySummary(c) {
+    if (!summaryCache) summaryCache = new Map();
+    let s = summaryCache.get(c.iso);
+    if (!s) { s = countrySummary(c); summaryCache.set(c.iso, s); }
+    return s;
   }
 
   function countrySummary(c) {
@@ -217,28 +230,7 @@
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
       `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
-      `<li>${oilFinding()}</li></ol>` +
-      `<div class="predictor-tables">` +
-      `<h3>Top 5 predictors of faster growth 25 years later</h3>` +
-      `<div class="table-wrap"><table class="predictors">` +
-      `<thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>` +
-      `<tbody>` +
-      `<tr><td>1</td><td><strong>Life expectancy</strong> (health)</td><td>+0.41</td><td>+0.84 pt/yr</td><td><strong>+24%</strong></td><td>1,454</td></tr>` +
-      `<tr><td>2</td><td><strong>Years of schooling</strong> (education)</td><td>+0.38</td><td>+0.72 pt/yr</td><td><strong>+20%</strong></td><td>1,059</td></tr>` +
-      `<tr><td>3</td><td><strong>Clean government</strong> (low corruption)</td><td>+0.13</td><td>+0.26 pt/yr</td><td>+7%</td><td>1,386</td></tr>` +
-      `<tr><td>4</td><td><strong>Economic freedom</strong> (Fraser, 1970+)</td><td>+0.11</td><td>+0.20 pt/yr</td><td>+5%</td><td>636</td></tr>` +
-      `<tr><td>5</td><td><strong>Liberal democracy</strong> (V-Dem)</td><td>+0.08</td><td>+0.17 pt/yr</td><td>+4%</td><td>1,385</td></tr>` +
-      `</tbody></table></div>` +
-      `<h3>Bottom 2 predictors of slower growth 25 years later</h3>` +
-      `<div class="table-wrap"><table class="predictors">` +
-      `<thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>` +
-      `<tbody>` +
-      `<tr><td>1</td><td><strong>Being a colony / dependent territory</strong></td><td>−0.12</td><td>−0.25 pt/yr</td><td><strong>−6%</strong></td><td>1,396</td></tr>` +
-      `<tr><td>2</td><td><strong>Higher top 1% income share</strong> (inequality)</td><td>−0.11</td><td>−0.17 pt/yr</td><td>−4%</td><td>241</td></tr>` +
-      `</tbody></table></div>` +
-      `<p class="note">25-year future GDP/person growth, 1950–1995 five-year cohorts, controlling for year and starting income. Corruption is the inverse of #3 in the top table; state ownership vs private ownership sits near zero.</p>` +
-      `<p class="note"><strong>A note on wealth inequality:</strong> checked separately using WID's top 1% net personal wealth share (available for all 146 countries from 1980, though heavily modelled outside rich countries), inequality shows up negatively across regions — lower-concentration regions (Europe, Asia) grew faster than higher-concentration ones (Americas, Sub-Saharan Africa), even more clearly without oil exporters (<em>r</em> = −0.20). Within regions, however, it has no predictive power even over 25 years (<em>r</em> = +0.01, or +0.03 without oil), and within individual countries it barely moves over 1980–2000 (median change 0.4 percentage points). That pattern is consistent with the Engerman–Sokoloff thesis — that entrenched inequality shapes institutions, schooling and health over many decades and even longer — though the data on this page does not span sufficiently long timescales to test that directly.</p>` +
-      `</div>`);
+      `<li>${oilFinding()}</li></ol>`);
   }
 
   // Section 1: the answer for the chosen measure, and how to read it.
@@ -611,8 +603,7 @@
     })).filter((p) => p.x != null && p.y != null);
     const x = d3.scaleLinear().domain([0, 4]).range([m.l, W - m.r]);
     const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
-    const allInc = data.countries.flatMap((c) => c.gdppc.filter((v) => v != null));
-    const r = d3.scaleSqrt().domain([0, d3.max(allInc)]).range([2, 26]);
+    const r = d3.scaleSqrt().domain([0, maxIncome]).range([2, 26]);
     const svg = d3.select("#compass").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
     svg.selectAll("*").remove();
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(8));
@@ -656,7 +647,7 @@
   function renderScatter() {
     SY.excess = `${O().short} versus ${O().benchTag} (${O().unit})`;
     d3.select("#sy option[value=excess]").text(SY.excess);
-    const all = data.countries.map(countrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
+    const all = data.countries.map(getCountrySummary).filter((s) => s[state.sx] != null && s[state.sy] != null);
     const W = 960, H = 460, m = { t: 14, r: 120, b: 44, l: 56 };
     const x = d3.scaleLinear().domain(d3.extent(all, (s) => s[state.sx])).nice().range([m.l, W - m.r]);
     const y = d3.scaleLinear().domain(d3.extent(all, (s) => s[state.sy])).nice().range([H - m.b, m.t]);
@@ -741,7 +732,7 @@
   ];
   function renderTable() {
     COLS.find((c) => c.key === "excess").label = `${O().short} vs ${O().benchTag}, ${O().u}`;
-    const rows = data.countries.filter((c) => state.shown.has(c.iso)).map(countrySummary);
+    const rows = data.countries.filter((c) => state.shown.has(c.iso)).map(getCountrySummary);
     const { key, dir } = state.sort;
     rows.sort((a, b) => {
       const va = a[key], vb = b[key];
@@ -766,16 +757,26 @@
   const moreEl = document.getElementById("more");
   let moreDirty = true;
   function renderMore() {
+    if (factorsDirty) recomputeFactors();
     renderFactors(); renderLevels(); renderCompass(); renderScatter(); renderFraser(); renderTable(); renderIreland();
     moreDirty = false;
   }
+  function scheduleMore() {
+    if (moreTimer) clearTimeout(moreTimer);
+    moreTimer = setTimeout(() => {
+      moreTimer = null;
+      if (!moreEl || moreEl.open) renderMore();
+    }, 0);
+  }
   if (moreEl) moreEl.addEventListener("toggle", () => { if (moreEl.open && moreDirty) renderMore(); });
-  function renderAll(heavy) {
+  function renderAll(heavy, deferMore = false) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
     renderLede(); renderHowTo(); renderLines(); renderBars(); renderSwitch(); renderGiven();
-    if (!moreEl || moreEl.open) renderMore();
-    else moreDirty = true;
+    if (!moreEl || moreEl.open) {
+      if (deferMore) { moreDirty = true; scheduleMore(); }
+      else renderMore();
+    } else moreDirty = true;
   }
 
   // ---------- Ireland and the UK before independence ----------
@@ -866,5 +867,5 @@
 
   initFullscreen();
   recompute();
-  renderAll(false);
+  renderAll(false, true);
 })();

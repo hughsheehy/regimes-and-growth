@@ -187,28 +187,103 @@
     const raw = meansByModel(obs, obs.map((o) => o.g));
     const adj = meansByModel(obs, res.e);
 
+    const n = obs.length;
     const byCountry = new Map();
     obs.forEach((o) => {
-      if (!byCountry.has(o.c)) byCountry.set(o.c, []);
-      byCountry.get(o.c).push(o);
+      if (!byCountry.has(o.c)) byCountry.set(o.c, byCountry.size);
     });
-    const ids = [...byCountry.keys()];
+    const C = byCountry.size;
+    const gMap = new Map();
+    const mMap = new Map(MODELS.map((m, i) => [m.key, i]));
+    const M = MODELS.length;
+    const oc = new Int32Array(n), og = new Int32Array(n), om = new Int32Array(n), ogrp = new Uint8Array(n);
+    const ow = new Float64Array(n), ogv = new Float64Array(n), oxv = new Float64Array(n);
+    let hasX = false;
+    for (let k = 0; k < n; k++) {
+      const o = obs[k];
+      oc[k] = byCountry.get(o.c);
+      const gk = byRegion ? o.year + "|" + o.reg : o.year;
+      let gi = gMap.get(gk);
+      if (gi === undefined) { gi = gMap.size; gMap.set(gk, gi); }
+      og[k] = gi;
+      om[k] = mMap.get(o.m);
+      ogrp[k] = o.m.startsWith("dem_") ? 1 : o.m.startsWith("aut_") ? 2 : 0;
+      ow[k] = o.w;
+      ogv[k] = o.g;
+      oxv[k] = o.lny;
+      if (o.lny !== 0) hasX = true;
+    }
+    const G = gMap.size;
+
     const draws = { raw: {}, adj: {}, groups: { dem: [], aut: [], gap: [] } };
     MODELS.forEach((m) => { draws.raw[m.key] = []; draws.adj[m.key] = []; });
+    const mult = new Int32Array(C);
+    const sw = new Float64Array(G), sg = new Float64Array(G), sx = new Float64Array(G);
+    const rSum = new Float64Array(M), aSum = new Float64Array(M), mW = new Float64Array(M);
     const rand = rng(seed);
     for (let b = 0; b < reps; b++) {
-      const sample = [];
-      for (let j = 0; j < ids.length; j++) {
-        const pick = byCountry.get(ids[Math.floor(rand() * ids.length)]);
-        for (const o of pick) sample.push(o);
+      mult.fill(0);
+      for (let j = 0; j < C; j++) mult[Math.floor(rand() * C)]++;
+      sw.fill(0); sg.fill(0);
+      if (hasX) sx.fill(0);
+      for (let k = 0; k < n; k++) {
+        const mc = mult[oc[k]];
+        if (!mc) continue;
+        const w = ow[k] * mc;
+        const gi = og[k];
+        sw[gi] += w;
+        sg[gi] += w * ogv[k];
+        if (hasX) sx[gi] += w * oxv[k];
       }
-      const rr = residuals(sample, { byRegion });
-      const mr = meansByModel(sample, sample.map((o) => o.g));
-      const ma = meansByModel(sample, rr.e);
-      for (const k in mr) draws.raw[k].push(mr[k]);
-      for (const k in ma) draws.adj[k].push(ma[k]);
-      const gm = groupMeans(sample, rr.e);
-      for (const k in gm) draws.groups[k].push(gm[k]);
+      for (let gi = 0; gi < G; gi++) {
+        if (sw[gi]) {
+          sg[gi] /= sw[gi];
+          if (hasX) sx[gi] /= sw[gi];
+        }
+      }
+      let beta = 0;
+      if (hasX) {
+        let sxy = 0, sxx = 0;
+        for (let k = 0; k < n; k++) {
+          const mc = mult[oc[k]];
+          if (!mc) continue;
+          const w = ow[k] * mc;
+          const gi = og[k];
+          const gtk = ogv[k] - sg[gi];
+          const xtk = oxv[k] - sx[gi];
+          sxy += w * gtk * xtk;
+          sxx += w * xtk * xtk;
+        }
+        beta = sxx > 0 ? sxy / sxx : 0;
+      }
+      rSum.fill(0); aSum.fill(0); mW.fill(0);
+      let demS = 0, demW = 0, autS = 0, autW = 0;
+      for (let k = 0; k < n; k++) {
+        const mc = mult[oc[k]];
+        if (!mc) continue;
+        const w = ow[k] * mc;
+        const gi = og[k];
+        const gval = ogv[k];
+        const ek = hasX ? (gval - sg[gi]) - beta * (oxv[k] - sx[gi]) : (gval - sg[gi]);
+        const mi = om[k];
+        rSum[mi] += w * gval;
+        aSum[mi] += w * ek;
+        mW[mi] += w;
+        const gr = ogrp[k];
+        if (gr === 1) { demS += w * ek; demW += w; }
+        else if (gr === 2) { autS += w * ek; autW += w; }
+      }
+      for (let mi = 0; mi < M; mi++) {
+        if (mW[mi]) {
+          const key = MODELS[mi].key;
+          draws.raw[key].push(rSum[mi] / mW[mi]);
+          draws.adj[key].push(aSum[mi] / mW[mi]);
+        }
+      }
+      const dem = demS / demW, aut = autS / autW;
+      draws.groups.dem.push(dem);
+      draws.groups.aut.push(aut);
+      draws.groups.gap.push(dem - aut);
     }
 
     const rows = MODELS.map((m) => {
@@ -250,83 +325,220 @@
   function factorEffects(data, opts) {
     const { from, to, lag = 1, within = false, horizon = "year", outcome = "income", reps = 300, seed = 11 } = opts;
     const obs = observations(data, from, to, lag, outcome);
+    const n = obs.length;
     const y0 = data.years[0];
-    const byCAll = new Map();
-    obs.forEach((o) => { if (!byCAll.has(o.c)) byCAll.set(o.c, []); byCAll.get(o.c).push(o); });
-    const allIds = [...byCAll.keys()];
-
-    function buildPts(obsArr, residArr, f) {
-      const pts = [];
-      if (horizon === "decade") {
-        // Average growth above expected per country and calendar decade (at least
-        // 8 of its 10 years), against the factor near the start of the decade (within 2 years).
-        const dec = new Map();
-        obsArr.forEach((o, k) => {
-          const d0 = Math.floor(o.year / 10) * 10, key = (o.b ?? o.c) + "_" + d0;
-          const t = dec.get(key) || { c: o.c, b: o.b, d0, s: 0, n: 0 };
-          t.s += o.w * residArr[k]; t.n += o.w; dec.set(key, t);
-        });
-        dec.forEach((t) => {
-          if (t.n < 8) return;
-          let v = null;
-          for (let y = t.d0; y <= t.d0 + 2 && v == null; y++) v = f.get(data.countries[t.c], y - y0 - lag);
-          if (v != null) pts.push({ c: t.c, b: t.b, x: v, e: t.s / t.n });
-        });
-      } else {
-        obsArr.forEach((o, k) => {
-          const v = f.get(data.countries[o.c], o.year - y0 - lag);
-          if (v != null) pts.push({ c: o.c, b: o.b, x: v, e: residArr[k] });
-        });
-      }
-      return pts;
+    const byCountry = new Map();
+    const gMap = new Map();
+    const oc = new Int32Array(n), og = new Int32Array(n);
+    const ow = new Float64Array(n), ogv = new Float64Array(n), oxv = new Float64Array(n);
+    let hasX = false;
+    for (let k = 0; k < n; k++) {
+      const o = obs[k];
+      let ci = byCountry.get(o.c);
+      if (ci === undefined) { ci = byCountry.size; byCountry.set(o.c, ci); }
+      oc[k] = ci;
+      let gi = gMap.get(o.year);
+      if (gi === undefined) { gi = gMap.size; gMap.set(o.year, gi); }
+      og[k] = gi;
+      ow[k] = o.w;
+      ogv[k] = o.g;
+      oxv[k] = o.lny;
+      if (o.lny !== 0) hasX = true;
     }
-
+    const C = byCountry.size, G = gMap.size;
     const resFull = residuals(obs);
-    // Pre-generate bootstrap country draws so residuals are recomputed cleanly per draw
-    const rand = rng(seed);
-    const bootSamples = [];
-    for (let r = 0; r < reps; r++) {
-      const sample = [];
-      for (let j = 0; j < allIds.length; j++) {
-        // tag each draw so a country drawn twice is demeaned as two clusters
-        for (const o of byCAll.get(allIds[Math.floor(rand() * allIds.length)])) sample.push({ ...o, b: j });
+    const activeFactors = FACTORS.filter((f) => !OUTCOMES[outcome].skipFactors.includes(f.key));
+    const F = activeFactors.length;
+
+    // Precompute factor structures once instead of cloning obs per bootstrap rep.
+    let fData;
+    let D = 0, decIdx = null;
+    if (horizon === "decade") {
+      const dMap = new Map();
+      const dC = [], d0Arr = [];
+      decIdx = new Int32Array(n);
+      for (let k = 0; k < n; k++) {
+        const o = obs[k];
+        const d0 = Math.floor(o.year / 10) * 10;
+        const key = o.c + "_" + d0;
+        let di = dMap.get(key);
+        if (di === undefined) {
+          di = dMap.size; dMap.set(key, di);
+          dC.push(oc[k]); d0Arr.push(d0);
+        }
+        decIdx[k] = di;
       }
-      bootSamples.push({ sample, e: residuals(sample).e });
+      D = dMap.size;
+      const dCount = new Float64Array(D);
+      for (let k = 0; k < n; k++) dCount[decIdx[k]] += ow[k];
+      const dCId = new Int32Array(D);
+      for (let d = 0; d < D; d++) dCId[d] = dC[d];
+      const rawC = new Int32Array(D);
+      obs.forEach((o, k) => { rawC[decIdx[k]] = o.c; });
+      fData = activeFactors.map((f) => {
+        const x = new Float64Array(D), ok = new Uint8Array(D);
+        const countries = new Set();
+        let count = 0;
+        for (let d = 0; d < D; d++) {
+          if (dCount[d] < 8) continue;
+          let v = null;
+          const country = data.countries[rawC[d]];
+          for (let y = d0Arr[d]; y <= d0Arr[d] + 2 && v == null; y++) v = f.get(country, y - y0 - lag);
+          if (v != null) { x[d] = v; ok[d] = 1; countries.add(rawC[d]); count++; }
+        }
+        return { f, x, ok, cArr: dCId, len: D, countries: countries.size, n: count };
+      });
+    } else {
+      fData = activeFactors.map((f) => {
+        const x = new Float64Array(n), ok = new Uint8Array(n);
+        const countries = new Set();
+        let count = 0;
+        for (let k = 0; k < n; k++) {
+          const o = obs[k];
+          const v = f.get(data.countries[o.c], o.year - y0 - lag);
+          if (v != null) { x[k] = v; ok[k] = 1; countries.add(o.c); count++; }
+        }
+        return { f, x, ok, cArr: oc, len: n, countries: countries.size, n: count };
+      });
     }
 
-    return FACTORS.filter((f) => !OUTCOMES[outcome].skipFactors.includes(f.key)).map((f) => {
-      const pts = buildPts(obs, resFull.e, f);
-      const est = (samplePts) => {
-        let xs = samplePts.map((p) => p.x), es = samplePts.map((p) => p.e);
-        if (within) {
-          const g = new Map();
-          samplePts.forEach((p, k) => {
-            const key = p.b ?? p.c;
-            const t = g.get(key) || { x: 0, e: 0, n: 0 };
-            t.x += xs[k]; t.e += es[k]; t.n++; g.set(key, t);
-          });
-          xs = xs.map((x, k) => { const t = g.get(samplePts[k].b ?? samplePts[k].c); return x - t.x / t.n; });
-          es = es.map((e, k) => { const t = g.get(samplePts[k].b ?? samplePts[k].c); return e - t.e / t.n; });
+    const cSumX = new Float64Array(C), cSumE = new Float64Array(C), cCnt = new Float64Array(C);
+    const dSum = horizon === "decade" ? new Float64Array(D) : null;
+    const dW = horizon === "decade" ? new Float64Array(D) : null;
+    const dAvg = horizon === "decade" ? new Float64Array(D) : null;
+
+    function estWeighted(fd, eArr, mult) {
+      const { x, ok, cArr, len } = fd;
+      let wtTotal = 0;
+      if (within) {
+        cSumX.fill(0); cSumE.fill(0); cCnt.fill(0);
+        for (let k = 0; k < len; k++) {
+          if (!ok[k]) continue;
+          const ci = cArr[k];
+          const mc = mult ? mult[ci] : 1;
+          if (!mc) continue;
+          cSumX[ci] += x[k];
+          cSumE[ci] += eArr[k];
+          cCnt[ci]++;
+          wtTotal += mc;
         }
-        const n = xs.length;
-        if (n < 20) return null;
-        const mx = xs.reduce((a, b) => a + b, 0) / n, me = es.reduce((a, b) => a + b, 0) / n;
+        if (wtTotal < 20) return null;
+        for (let ci = 0; ci < C; ci++) {
+          if (cCnt[ci]) { cSumX[ci] /= cCnt[ci]; cSumE[ci] /= cCnt[ci]; }
+        }
+        // Within-country demeaned means are identically 0.
         let sxx = 0, sxe = 0, see = 0;
-        for (let k = 0; k < n; k++) { const dx = xs[k] - mx, de = es[k] - me; sxx += dx * dx; sxe += dx * de; see += de * de; }
+        for (let k = 0; k < len; k++) {
+          if (!ok[k]) continue;
+          const ci = cArr[k];
+          const mc = mult ? mult[ci] : 1;
+          if (!mc) continue;
+          const dx = x[k] - cSumX[ci];
+          const de = eArr[k] - cSumE[ci];
+          sxx += mc * dx * dx;
+          sxe += mc * dx * de;
+          see += mc * de * de;
+        }
         if (sxx === 0) return null;
-        const sd = Math.sqrt(sxx / n);
+        const sd = Math.sqrt(sxx / wtTotal);
         return { b: (sxe / sxx) * sd, r: sxe / Math.sqrt(sxx * see) };
-      };
-      const point = est(pts);
-      const bs = [];
-      for (const { sample, e } of bootSamples) {
-        const resEst = est(buildPts(sample, e, f));
-        if (resEst) bs.push(resEst.b);
       }
-      bs.sort((a, b) => a - b);
-      const countries = new Set(pts.map((p) => p.c)).size;
+      let sumX = 0, sumE = 0;
+      for (let k = 0; k < len; k++) {
+        if (!ok[k]) continue;
+        const mc = mult ? mult[cArr[k]] : 1;
+        if (!mc) continue;
+        sumX += mc * x[k];
+        sumE += mc * eArr[k];
+        wtTotal += mc;
+      }
+      if (wtTotal < 20) return null;
+      const mx = sumX / wtTotal, me = sumE / wtTotal;
+      let sxx = 0, sxe = 0, see = 0;
+      for (let k = 0; k < len; k++) {
+        if (!ok[k]) continue;
+        const mc = mult ? mult[cArr[k]] : 1;
+        if (!mc) continue;
+        const dx = x[k] - mx, de = eArr[k] - me;
+        sxx += mc * dx * dx;
+        sxe += mc * dx * de;
+        see += mc * de * de;
+      }
+      if (sxx === 0) return null;
+      const sd = Math.sqrt(sxx / wtTotal);
+      return { b: (sxe / sxx) * sd, r: sxe / Math.sqrt(sxx * see) };
+    }
+
+    const buildDecadeE = (eObs) => {
+      dSum.fill(0); dW.fill(0);
+      for (let k = 0; k < n; k++) {
+        const di = decIdx[k];
+        dSum[di] += ow[k] * eObs[k];
+        dW[di] += ow[k];
+      }
+      for (let d = 0; d < D; d++) dAvg[d] = dW[d] ? dSum[d] / dW[d] : 0;
+      return dAvg;
+    };
+
+    const fullE = horizon === "decade" ? buildDecadeE(resFull.e).slice() : resFull.e;
+    const points = fData.map((fd) => estWeighted(fd, fullE, null));
+    const bsAll = fData.map(() => []);
+
+    const mult = new Int32Array(C);
+    const sw = new Float64Array(G), sg = new Float64Array(G), sx = new Float64Array(G);
+    const eBuf = new Float64Array(n);
+    const rand = rng(seed);
+    for (let r = 0; r < reps; r++) {
+      mult.fill(0);
+      for (let j = 0; j < C; j++) mult[Math.floor(rand() * C)]++;
+      sw.fill(0); sg.fill(0);
+      if (hasX) sx.fill(0);
+      for (let k = 0; k < n; k++) {
+        const mc = mult[oc[k]];
+        if (!mc) continue;
+        const w = ow[k] * mc;
+        const gi = og[k];
+        sw[gi] += w;
+        sg[gi] += w * ogv[k];
+        if (hasX) sx[gi] += w * oxv[k];
+      }
+      for (let gi = 0; gi < G; gi++) {
+        if (sw[gi]) {
+          sg[gi] /= sw[gi];
+          if (hasX) sx[gi] /= sw[gi];
+        }
+      }
+      let beta = 0;
+      if (hasX) {
+        let sxy = 0, sxx = 0;
+        for (let k = 0; k < n; k++) {
+          const mc = mult[oc[k]];
+          if (!mc) continue;
+          const w = ow[k] * mc;
+          const gi = og[k];
+          const gtk = ogv[k] - sg[gi];
+          const xtk = oxv[k] - sx[gi];
+          sxy += w * gtk * xtk;
+          sxx += w * xtk * xtk;
+        }
+        beta = sxx > 0 ? sxy / sxx : 0;
+      }
+      for (let k = 0; k < n; k++) {
+        const gi = og[k];
+        eBuf[k] = hasX ? (ogv[k] - sg[gi]) - beta * (oxv[k] - sx[gi]) : (ogv[k] - sg[gi]);
+      }
+      const evalE = horizon === "decade" ? buildDecadeE(eBuf) : eBuf;
+      for (let fi = 0; fi < F; fi++) {
+        const resEst = estWeighted(fData[fi], evalE, mult);
+        if (resEst) bsAll[fi].push(resEst.b);
+      }
+    }
+
+    return fData.map((fd, fi) => {
+      const bs = bsAll[fi].sort((a, b) => a - b);
+      const point = points[fi];
       return {
-        key: f.key, label: f.label, source: f.source, n: pts.length, countries,
+        key: fd.f.key, label: fd.f.label, source: fd.f.source, n: fd.n, countries: fd.countries,
         b: point ? point.b : null, r: point ? point.r : null,
         ci: [quantile(bs, 0.025), quantile(bs, 0.975)],
       };
@@ -368,19 +580,74 @@
     });
     const res = residualsBanded(obs, { byRegion });
     const raw = meansByModel(obs, obs.map((o) => o.g)), adj = meansByModel(obs, res.e);
+    const n = obs.length;
     const byC = new Map();
-    obs.forEach((o) => { if (!byC.has(o.c)) byC.set(o.c, []); byC.get(o.c).push(o); });
-    const ids = [...byC.keys()], rand = rng(seed);
+    const yMap = new Map();
+    const mMap = new Map(MODELS.map((m, i) => [m.key, i]));
+    const M = MODELS.length;
+    let bMin = Infinity;
+    for (let k = 0; k < n; k++) if (obs[k].band < bMin) bMin = obs[k].band;
+    const oc = new Int32Array(n), ky = new Int32Array(n), kb = new Int32Array(n);
+    const om = new Int32Array(n), ogrp = new Uint8Array(n);
+    const ogv = new Float64Array(n), ow = new Float64Array(n);
+    let ny = 0, nb = 0;
+    for (let k = 0; k < n; k++) {
+      const o = obs[k];
+      let ci = byC.get(o.c);
+      if (ci === undefined) { ci = byC.size; byC.set(o.c, ci); }
+      oc[k] = ci;
+      const gk = byRegion ? o.year + "|" + o.reg : o.year;
+      let yi = yMap.get(gk);
+      if (yi === undefined) { yi = ny++; yMap.set(gk, yi); }
+      ky[k] = yi;
+      const bi = o.band - bMin;
+      kb[k] = bi;
+      if (bi >= nb) nb = bi + 1;
+      om[k] = mMap.get(o.m);
+      ogrp[k] = o.m.startsWith("dem_") ? 1 : o.m.startsWith("aut_") ? 2 : 0;
+      ogv[k] = o.g;
+      ow[k] = o.w;
+    }
+    const C = byC.size, rand = rng(seed);
     const draws = {}, gDraws = { dem: [], aut: [], gap: [] };
     MODELS.forEach((m) => { draws[m.key] = []; });
+    const mult = new Int32Array(C);
+    const eBuf = new Float64Array(n), wBuf = new Float64Array(n);
+    const sy = new Float64Array(ny), ty = new Float64Array(ny);
+    const sb = new Float64Array(nb), tb = new Float64Array(nb);
+    const aSum = new Float64Array(M), mW = new Float64Array(M);
     for (let b = 0; b < reps; b++) {
-      const sample = [];
-      for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
-      const re = residualsBanded(sample, { byRegion }).e;
-      const ma = meansByModel(sample, re);
-      for (const k in ma) draws[k].push(ma[k]);
-      const gm = groupMeans(sample, re);
-      for (const k in gm) gDraws[k].push(gm[k]);
+      mult.fill(0);
+      for (let j = 0; j < C; j++) mult[Math.floor(rand() * C)]++;
+      for (let k = 0; k < n; k++) { eBuf[k] = ogv[k]; wBuf[k] = ow[k] * mult[oc[k]]; }
+      for (let it = 0; it < 100; it++) {
+        sy.fill(0); ty.fill(0);
+        for (let k = 0; k < n; k++) { const w = wBuf[k]; if (w) { const j = ky[k]; sy[j] += w * eBuf[k]; ty[j] += w; } }
+        let movedY = 0;
+        for (let j = 0; j < ny; j++) { if (ty[j]) { const v = sy[j] / ty[j]; sy[j] = v; const av = v < 0 ? -v : v; if (av > movedY) movedY = av; } }
+        for (let k = 0; k < n; k++) if (wBuf[k]) eBuf[k] -= sy[ky[k]];
+        sb.fill(0); tb.fill(0);
+        for (let k = 0; k < n; k++) { const w = wBuf[k]; if (w) { const j = kb[k]; sb[j] += w * eBuf[k]; tb[j] += w; } }
+        let movedB = 0;
+        for (let j = 0; j < nb; j++) { if (tb[j]) { const v = sb[j] / tb[j]; sb[j] = v; const av = v < 0 ? -v : v; if (av > movedB) movedB = av; } }
+        for (let k = 0; k < n; k++) if (wBuf[k]) eBuf[k] -= sb[kb[k]];
+        if (movedY < 1e-4 && movedB < 1e-4) break;
+      }
+      aSum.fill(0); mW.fill(0);
+      let demS = 0, demW = 0, autS = 0, autW = 0;
+      for (let k = 0; k < n; k++) {
+        const w = wBuf[k];
+        if (!w) continue;
+        const ek = eBuf[k];
+        const mi = om[k];
+        aSum[mi] += w * ek; mW[mi] += w;
+        const gr = ogrp[k];
+        if (gr === 1) { demS += w * ek; demW += w; }
+        else if (gr === 2) { autS += w * ek; autW += w; }
+      }
+      for (let mi = 0; mi < M; mi++) if (mW[mi]) draws[MODELS[mi].key].push(aSum[mi] / mW[mi]);
+      const dem = demS / demW, aut = autS / autW;
+      gDraws.dem.push(dem); gDraws.aut.push(aut); gDraws.gap.push(dem - aut);
     }
     const gp = groupMeans(obs, res.e), groups = {};
     for (const k in gp) { const t = gDraws[k].sort((p, q) => p - q); groups[k] = { v: gp[k], ci: [quantile(t, 0.025), quantile(t, 0.975)] }; }

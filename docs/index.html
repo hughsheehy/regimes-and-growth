@@ -8,7 +8,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23111111'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Lato,Helvetica,Arial,sans-serif' font-size='21' font-weight='900' fill='%23ffffff'%3EHSH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap">
+<link rel="preload" href="data.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap"></noscript>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,6 +31,29 @@
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
     <p class="note code-link">Code and data pipeline: <a href="https://github.com/hughsheehy/regimes-and-growth">github.com/hughsheehy/regimes-and-growth</a>.</p>
     <div class="lede" id="lede">Loading…</div>
+    <div class="lede predictor-tables">
+      <h3>Top 5 predictors of faster growth 25 years later</h3>
+      <div class="table-wrap"><table class="predictors">
+        <thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><strong>Life expectancy</strong> (health)</td><td>+0.41</td><td>+0.84 pt/yr</td><td><strong>+24%</strong></td><td>1,454</td></tr>
+          <tr><td>2</td><td><strong>Years of schooling</strong> (education)</td><td>+0.38</td><td>+0.72 pt/yr</td><td><strong>+20%</strong></td><td>1,059</td></tr>
+          <tr><td>3</td><td><strong>Clean government</strong> (low corruption)</td><td>+0.13</td><td>+0.26 pt/yr</td><td>+7%</td><td>1,386</td></tr>
+          <tr><td>4</td><td><strong>Economic freedom</strong> (Fraser, 1970+)</td><td>+0.11</td><td>+0.20 pt/yr</td><td>+5%</td><td>636</td></tr>
+          <tr><td>5</td><td><strong>Liberal democracy</strong> (V-Dem)</td><td>+0.08</td><td>+0.17 pt/yr</td><td>+4%</td><td>1,385</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Bottom 2 predictors of slower growth 25 years later</h3>
+      <div class="table-wrap"><table class="predictors">
+        <thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><strong>Being a colony / dependent territory</strong></td><td>−0.12</td><td>−0.25 pt/yr</td><td><strong>−6%</strong></td><td>1,396</td></tr>
+          <tr><td>2</td><td><strong>Higher top 1% income share</strong> (inequality)</td><td>−0.11</td><td>−0.17 pt/yr</td><td>−4%</td><td>241</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">25-year future GDP/person growth, 1950–1995 five-year cohorts, controlling for year and starting income. Corruption is the inverse of #3 in the top table; state ownership vs private ownership sits near zero.</p>
+      <p class="note"><strong>A note on wealth inequality:</strong> checked separately using WID's top 1% net personal wealth share (available for all 146 countries from 1980, though heavily modelled outside rich countries), inequality shows up negatively across regions — lower-concentration regions (Europe, Asia) grew faster than higher-concentration ones (Americas, Sub-Saharan Africa), even more clearly without oil exporters (<em>r</em> = −0.20). Within regions, however, it has no predictive power even over 25 years (<em>r</em> = +0.01, or +0.03 without oil), and within individual countries it barely moves over 1980–2000 (median change 0.4 percentage points). That pattern is consistent with the Engerman–Sokoloff thesis — that entrenched inequality shapes institutions, schooling and health over many decades and even longer — though the data on this page does not span sufficiently long timescales to test that directly.</p>
+    </div>
   </header>
 
   <section class="card" id="filters">
@@ -320,8 +345,8 @@
   </footer>
 </main>
 <div id="tip" class="tip" hidden></div>
-<script src="vendor/d3.v7.min.js"></script>
-<script src="analysis.js"></script>
-<script src="app.js"></script>
+<script defer src="vendor/d3.v7.min.js"></script>
+<script defer src="analysis.js"></script>
+<script defer src="app.js"></script>
 </body>
 </html>

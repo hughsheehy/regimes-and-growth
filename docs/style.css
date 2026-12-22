@@ -64,6 +64,7 @@ h3 { font-weight: 700; font-size: 1rem; margin: 20px 0 6px; }
 .credit { font-family: var(--sans); color: var(--muted); font-size: 0.88rem; margin: 0 0 4px; }
 .code-link { margin: 0 0 18px; }
 .lede { font-size: 1.06rem; max-width: 780px; color: var(--ink); }
+#lede { min-height: 15.5em; }
 .lede strong { font-variant-numeric: tabular-nums; }
 .findings { margin: 0.7rem 0; padding-left: 1.25rem; }
 .findings li { margin: 0.6rem 0; }
