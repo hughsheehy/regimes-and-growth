@@ -237,6 +237,7 @@
       `<tr><td>2</td><td><strong>Higher top 1% income share</strong> (inequality)</td><td>−0.11</td><td>−0.17 pt/yr</td><td>−4%</td><td>241</td></tr>` +
       `</tbody></table></div>` +
       `<p class="note">25-year future GDP/person growth, 1950–1995 five-year cohorts, controlling for year and starting income. Corruption is the inverse of #3 in the top table; state ownership vs private ownership sits near zero.</p>` +
+      `<p class="note"><strong>A note on wealth inequality:</strong> checked separately using WID's top 1% net personal wealth share (available for all 146 countries from 1980, though heavily modelled outside rich countries), inequality shows up negatively across regions — lower-concentration regions (Europe, Asia) grew faster than higher-concentration ones (Americas, Sub-Saharan Africa), even more clearly without oil exporters (<em>r</em> = −0.20). Within regions, however, it has no predictive power even over 25 years (<em>r</em> = +0.01, or +0.03 without oil), and within individual countries it barely moves over 1980–2000 (median change 0.4 percentage points). That pattern is consistent with the Engerman–Sokoloff thesis — that entrenched inequality shapes institutions, schooling and health over centuries — though the data on this page does not span sufficiently long timescales to test that directly.</p>` +
       `</div>`);
   }
 
