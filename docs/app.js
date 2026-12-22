@@ -1,7 +1,7 @@
 /* global d3, Analysis */
 (async function () {
   "use strict";
-  const { MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, givenIncome, GIVEN, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
+  const { OIL, MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, givenIncome, GIVEN, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
 
   const data = await (await fetch("data.json")).json();
   const Y0 = data.years[0];
@@ -165,8 +165,30 @@
   const list = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1] : xs[0] || "");
   const pct = (v) => `${signed(v)}%`;
 
-  // The three findings at the top. Always income for 1 and 2, life
-  // expectancy for 3, whatever the measure chosen in section 1.
+  // Point 3: where oil producers sit in the income ranking, in the last year
+  // with a Maddison figure for every country. Calculated, not typed in.
+  // Oil producers here are the major exporters left out in the checks, plus
+  // Norway, which is not on that list because its income did not come from oil
+  // before 1970.
+  function oilFinding() {
+    const y = data.meta.maddisonLast, i = y - Y0;
+    const ranked = data.countries.filter((c) => c.gdppc[i] != null).sort((a, b) => b.gdppc[i] - a.gdppc[i]);
+    const producer = (c) => OIL.has(c.iso) || c.iso === "NOR";
+    const top = ranked.slice(0, 10).filter(producer);
+    const median = ranked[Math.floor(ranked.length / 2)].gdppc[i];
+    const exporters = ranked.filter((c) => OIL.has(c.iso));
+    const poor = exporters.filter((c) => c.gdppc[i] < median);
+    const richOil = ranked.slice(0, 30).filter((c) => OIL.has(c.iso));
+    const richAut = richOil.filter((c) => c.regime[i] != null && c.regime[i] < 2);
+    const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const share = top.length === 5 ? "Half" : top.length > 5 ? `${WORDS[top.length][0].toUpperCase() + WORDS[top.length].slice(1)}` : `Only ${WORDS[top.length]}`;
+    const dollars = (v) => "$" + fmtInt(Math.round(v / 100) * 100);
+    return `<strong>Oil can make a country very rich, or not.</strong> ${share} of the ten richest countries in ${y} were big oil producers (${list(top.map((c) => c.name))}). ` +
+      `Yet ${poor.length} of the ${exporters.length} major oil exporters were poorer than the typical country (${dollars(median)} a person), namely ${list(poor.map((c) => c.name))}. ` +
+      `${richAut.length === richOil.length ? `All ${WORDS[richOil.length]}` : `${WORDS[richAut.length]} of the ${WORDS[richOil.length]}`} oil exporters among the 30 richest countries were autocracies, so oil raises autocracies' average income without saying much about the model; that is why the <a href="#method">checks</a> are also run with oil exporters left out.`;
+  }
+
+  // The three points at the top: income for 1 and 2, oil for 3.
   function renderLede() {
     const inc = incomeResult.rows.filter((r) => r.n > 0);
     const incClear = inc.filter((r) => clearCI(r.adjCI));
@@ -194,7 +216,7 @@
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
       `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
-      `<li><strong>Oil is a variance multiplier, not a guarantee.</strong> Finding oil can make a country extraordinarily rich or leave it far poorer and less healthy than its income suggests, depending on how it is managed. Norway ($8,655 in 1950) and Venezuela ($8,462) started virtually level; by 2022 Norway was at $88,366 (10×, life expectancy 82.6) and Venezuela at $5,267 (0.6×, 72.6). Gulf producers like Qatar ($149,171), the UAE ($77,204) and Oman (48× since 1950) sit near the top, while Yemen ($1,959), Sudan ($2,405) and Nigeria ($5,070, life expectancy 54.1) lag badly.</li></ol>` +
+      `<li>${oilFinding()}</li></ol>` +
       `<div class="predictor-tables">` +
       `<h3>Top 5 predictors of faster growth 25 years later</h3>` +
       `<div class="table-wrap"><table class="predictors">` +

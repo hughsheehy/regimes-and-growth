@@ -51,7 +51,7 @@ public data and changes how it is done:
 
 ## What the page says
 
-The page leads with three findings, each with one chart and fixed methods:
+The page leads with three points:
 
 1. Democracies taken together grew a little faster (about 0.2 points a year)
    than the average of all countries in the same year; no single model is
@@ -63,14 +63,19 @@ The page leads with three findings, each with one chart and fixed methods:
    54 moves away from a market economy went to a state-run economy, too few
    to measure on their own. Same-region matching drops 49 of the 75 uncensored
    democratization events for lacking three comparison countries.
-3. Models differ in what income bought: for the same income, people lived
-   longer in market democracies and in state-run autocracies. Taken together,
-   democracies came out about 2 years ahead of autocracies in life
-   expectancy, with similar clear gaps in schooling and the HDI. Leaving out
-   oil exporters halves those gaps (life expectancy +1.1 years, HDI +1.1
-   points) and erases the schooling gap (+0.1 years); comparing within the
-   same year and region removes the state-run autocracy edge (+2.4 to +0.1
-   years).
+3. Oil can make a country very rich, or not: half of the ten richest
+   countries in 2022 were big oil producers, yet 6 of the 19 major oil
+   exporters were poorer than the typical country. All six oil exporters among
+   the 30 richest were autocracies, which is why the checks are also run without them. These
+   figures are calculated from the data on the page.
+
+A section further down asks what income bought: for the same income, people
+lived longer in market democracies and in state-run autocracies. Taken
+together, democracies came out about 2 years ahead of autocracies in life
+expectancy, with similar clear gaps in schooling and the HDI. Leaving out oil
+exporters halves those gaps (life expectancy +1.1 years, HDI +1.1 points) and
+erases the schooling gap (+0.1 years); comparing within the same year and
+region removes the state-run autocracy edge (+2.4 to +0.1 years).
 
 A table in the method notes shows how each finding changes under the
 alternative choices that were tried (reproducible via `node scripts/robustness.js`). Further charts are in a collapsed
