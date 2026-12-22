@@ -245,7 +245,7 @@
     const h1 = demClear ? (demUp ? "Democracies grew a little faster." : "Democracies grew a little slower.") : "No model grew clearly faster.";
     const f1 = `Taken together, democracies grew about ${OUT.income.gap(G.dem.v)} than the average of all countries in the same year (${rngG(G.dem)}), and autocracies about ${OUT.income.gap(G.aut.v)} (${rngG(G.aut)}). ` +
       (ahead.length ? `Of the separate models, ${list(ahead)} came out ahead` : "No separate model came out ahead") +
-      (incClear.length ? `, and ${list(incClear.map((r) => `${PLURAL[r.key]} (${signed(r.adj)})`))} differed clearly.` : `, though none is clear of chance on its own.`) +
+      (incClear.length ? `, and ${list(incClear.map((r) => `${PLURAL[r.key]} (${signed(r.adj)})`))} differed clearly.` : `.`) +
       ` The gap is small but adds up: ${fmt1(Math.abs(G.dem.v))} points a year over 50 years is about ${Math.round(100 * (Math.exp(Math.abs(G.dem.v) * 0.5) - 1))}% ${G.dem.v >= 0 ? "more" : "less"} income.`;
     const at = (r, h) => r.series.find((p) => p.h === h);
     const d25 = at(switches.dem, 25), m10 = at(switches.mkt, 10);
@@ -257,7 +257,7 @@
     const nState = switches.mkt.events.filter((e) => e.went === "state").length;
     if (m10) parts.push(`those that moved from a market economy to a mixed one (${switches.mkt.events.length - nState} of the ${switches.mkt.events.length} moves away from a market economy; only ${nState} went to a state-run economy, too few to measure) were about ${rp(m10.v)} ten years later (${rng(m10)})`);
     const nClear = [d25, m10].filter((p) => p && clearCI([p.lo, p.hi])).length;
-    const f2 = parts.join(", and ") + ". " + (nClear === 0 ? "Neither is clear of chance." : nClear === 1 ? "Only one of these is clear of chance." : "Both are clear of chance.");
+    const f2 = parts.join(", and ") + "." + (nClear === 0 ? "" : nClear === 1 ? " Only one of these is clear of chance." : " Both are clear of chance.");
     d3.select("#lede").html(
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
