@@ -13,7 +13,7 @@
     from: 1900, to: LAST_INCOME, lag: 1, measure: "adj",
     shown: new Set(DEFAULT), highlight: null, year: LAST_INCOME, compassColour: "model",
     sx: "corr", sy: "growth", sort: { key: "mult", dir: -1 }, within: false, horizon: "year",
-    outcome: "income", linesMode: "level", switchKind: "to_dem", switchCompare: "region", switchOil: true, givenMeasure: "hedu",
+    outcome: "income", linesMode: "mult", switchKind: "to_dem", switchCompare: "region", switchOil: true, givenMeasure: "hedu",
   };
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
@@ -821,6 +821,50 @@
       `Irish income per person was ${pc(1842)} of the UK's in 1842 and fell to ${d3.format(".0%")(low.r)} in ${low.y}, during the Famine. It then caught up, to ${d3.format(".0%")(peak.r)} in ${peak.y}, partly because emigration and famine deaths halved the population (8.3 million in 1845, 4.3 million in 1913), and slipped back to ${pc(1913)} by 1913, when Irish output stalled. ` +
       `Caveats: the two lines come from different sources and methods, and Maddison's UK series for these years may itself include Ireland, which would make the gap with Britain alone somewhat larger than shown.`);
   }
+  function initFullscreen() {
+    let active = null;
+    function setOpen(frame, open) {
+      if (active && active !== frame) setOpen(active, false);
+      frame.classList.toggle("is-fullscreen", open);
+      document.body.classList.toggle("has-fullscreen", open);
+      const btn = frame.querySelector(".fs-btn");
+      if (btn) {
+        btn.textContent = open ? "✕ Exit full screen" : "⤢ Full screen";
+        btn.setAttribute("aria-label", open ? "Exit full screen" : "View chart full screen");
+        btn.setAttribute("aria-pressed", open ? "true" : "false");
+      }
+      if (open) {
+        const heading = frame.closest("section")?.querySelector("h2, h3");
+        const titleEl = frame.querySelector(".fs-title");
+        if (titleEl && heading) titleEl.textContent = heading.textContent.replace(/^\d+\s*/, "").trim();
+      }
+      active = open ? frame : null;
+    }
+    document.querySelectorAll(".chart, .small-multiples").forEach((el) => {
+      if (el.closest(".chart-frame")) return;
+      const frame = document.createElement("div");
+      frame.className = "chart-frame";
+      const bar = document.createElement("div");
+      bar.className = "chart-frame-bar";
+      const title = document.createElement("span");
+      title.className = "fs-title";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fs-btn";
+      btn.textContent = "⤢ Full screen";
+      btn.setAttribute("aria-label", "View chart full screen");
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => setOpen(frame, !frame.classList.contains("is-fullscreen")));
+      bar.append(title, btn);
+      el.parentNode.insertBefore(frame, el);
+      frame.append(bar, el);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && active) setOpen(active, false);
+    });
+  }
+
+  initFullscreen();
   recompute();
   renderAll(false);
 })();

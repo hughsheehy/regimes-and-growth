@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Income, regime and economic model, 1900–2025</title>
+<title>Who wasted the last 122 years</title>
 <meta name="description" content="How income per person grew in 146 countries under different political and economic models, 1900–2025, from Maddison, World Bank, V-Dem and Fraser data, with uncertainty shown.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23111111'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Lato,Helvetica,Arial,sans-serif' font-size='21' font-weight='900' fill='%23ffffff'%3EHSH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,7 +15,8 @@
 <main class="page">
   <nav class="top-nav"><a href="https://articles.hughsheehy.com/">← All articles</a></nav>
   <header class="article-header">
-    <h1>Did the economic model or the regime matter? 146 countries, 1900–2025</h1>
+    <h1>Who wasted the last 122 years</h1>
+    <p class="subtitle">Did the economic model or the regime matter? 146 countries, 1900–2025</p>
     <p class="signature-row">
       <a class="signature" href="https://linktr.ee/hughsheehy" rel="noopener">
         <span class="signature-logo" aria-hidden="true">HSH</span>
@@ -26,6 +27,7 @@
       </a>
     </p>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
+    <p class="note code-link">Code and data pipeline: <a href="https://github.com/hughsheehy/regimes-and-growth">github.com/hughsheehy/regimes-and-growth</a>.</p>
     <div class="lede" id="lede">Loading…</div>
   </header>
 
@@ -61,8 +63,8 @@
     <div class="row">
       <label>Show
         <select id="lines-mode">
-          <option value="level" selected>Income per person (2011 dollars)</option>
-          <option value="mult">Income, multiple of the first year</option>
+          <option value="level">Income per person (2011 dollars)</option>
+          <option value="mult" selected>Income, multiple of the first year</option>
           <option value="life">Life expectancy (years)</option>
           <option value="hdi">Human development index (0–100)</option>
         </select>
@@ -123,7 +125,7 @@
     <p class="note"><strong>Why state-run autocracies score so high here:</strong> it is a small group (15 countries for the health-and-education index, 25 for life expectancy) split sharply in two. Communist and former socialist states (Cuba +19.7 pt, Romania +16.6, China +15.8, Albania +14.7, Hungary +11.5, Bulgaria +7.2) really did push mass schooling, literacy and basic healthcare hard while keeping measured GDP per person low, whereas oil and fragile state-run autocracies (Mozambique −15.5, Syria −13.9, Nepal −8.9, Algeria −7.9, Libya −7.7) scored well below peers. Because this chart holds <em>income</em> equal, lower GDP compares Eastern Europe and Cuba with much poorer countries elsewhere. When compared within the same year and region instead, state-run autocracies' life-expectancy edge disappears (+2.4 yr → +0.1 yr, while market democracies stay ahead at +0.6 yr), though their schooling edge holds and becomes clear of chance (+0.8 yr → +0.7 yr).</p>
   </section>
 
-  <details class="more" id="more">
+  <details class="more" id="more" open>
     <summary>More charts: factors, income levels, the map of models, country averages, economic freedom, table</summary>
   <section class="card" id="factors-card">
     <h2 id="factors-title">Which factors go with faster or slower growth?</h2>
@@ -211,7 +213,7 @@
   <section class="card" id="ireland-card">
     <h2>Ireland and the United Kingdom, 1842–1913</h2>
     <p class="note">Before independence there is no Maddison series for Ireland. This chart uses Andersson and Lennard's yearly estimates of Irish GDP per person, set to Maddison's 1913 Irish figure so that both lines are in the same 2011 dollars, against Maddison's series for the United Kingdom. The lower panel shows Irish income as a share of the UK's. Log scale above; the shaded band is the Great Famine (1845–1852).</p>
-    <div id="ireland"></div>
+    <div id="ireland" class="chart"></div>
     <p class="note" id="ireland-note"></p>
   </section>
   </details>
@@ -311,7 +313,6 @@
       <li>Early income figures are thin for some countries: Maddison has only two years for Vietnam and fourteen for China between 1900 and 1950, and none for Singapore in the 1940s. Those years simply drop out.</li>
       <li>Russia / USSR uses Maddison's series for Russia and V-Dem's for Russia and the Soviet Union. Ireland has one Maddison figure for 1913 (as part of the United Kingdom) and then yearly figures from 1921; V-Dem covers it from 1919, as a dependent territory until 1921.</li>
     </ul>
-    <p class="note">Code and data pipeline: <a href="https://github.com/hughsheehy/regimes-and-growth">github.com/hughsheehy/regimes-and-growth</a>.</p>
   </section>
   <footer class="page-footer">
     <p>© Hugh Sheehy. Code under MIT; derived data in <code>docs/data.json</code> under CC BY-SA 4.0 (includes V-Dem data).</p>
