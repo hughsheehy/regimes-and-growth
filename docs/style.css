@@ -141,6 +141,13 @@ table.robust tbody tr:has(td[rowspan]) td { border-top: 2px solid var(--line); }
 .page-footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); font-family: var(--sans); font-size: 0.9rem; line-height: 1.5; color: var(--muted); }
 .page-footer p { margin: 4px 0; }
 
+.predictor-tables { margin: 18px 0 8px; }
+.predictor-tables h3 { font-size: 0.96rem; margin: 16px 0 6px; }
+.predictor-tables .note { margin: 8px 0 0; }
+table.predictors th, table.predictors tbody tr { cursor: default; }
+table.predictors th:nth-child(2), table.predictors td:nth-child(2) { text-align: left; }
+table.predictors th:first-child, table.predictors td:first-child { text-align: center; width: 2.2em; color: var(--muted); }
+
 @media (max-width: 640px) {
   main.page { padding: 32px 16px 20px; }
   .card { padding: 16px; }

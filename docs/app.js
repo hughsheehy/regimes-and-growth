@@ -117,12 +117,11 @@
   legend("#legend-lines", usedKeys);
 
   // ---------- derived per-country figures ----------
-  let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), factors = null, givenLife = null;
+  let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), factors = null;
   function recomputeFactors() { factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome }); }
   function recompute() {
     recomputeFactors();
     result = analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: state.outcome });
-    givenLife = givenIncome(data, { from: state.from, to: state.to, measure: "life" });
     incomeResult = state.outcome === "income" ? result : analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: "income" });
     switches = { dem: switchEvents(data, { kind: "to_dem", from: state.from, to: state.to }), mkt: switchEvents(data, { kind: "from_market", from: state.from, to: state.to }) };
     const acc = new Map();
@@ -191,18 +190,30 @@
     if (m10) parts.push(`those that moved from a market economy to a mixed one (${switches.mkt.events.length - nState} of the ${switches.mkt.events.length} moves away from a market economy; only ${nState} went to a state-run economy, too few to measure) were about ${rp(m10.v)} ten years later (${rng(m10)})`);
     const nClear = [d25, m10].filter((p) => p && clearCI([p.lo, p.hi])).length;
     const f2 = parts.join(", and ") + ". " + (nClear === 0 ? "Neither is clear of chance." : nClear === 1 ? "Only one of these is clear of chance." : "Both are clear of chance.");
-    const gl = givenLife.rows.filter((r) => r.n > 0 && clearCI(r.adjCI)).sort((a, b) => b.adj - a.adj);
-    const f3 = gl.length
-      ? `For the same income in the same year, people lived about ${list(gl.map((r) => `${fmt1(Math.abs(r.adj))} years ${r.adj > 0 ? "longer" : "less"} in ${PLURAL[r.key]}`))}.`
-      : "No model clearly differed in life expectancy for a given income.";
-    const LG = givenLife.groups;
-    const f3b = LG ? ` Taken together, democracies came out about ${fmt1(Math.abs(LG.gap.v))} years ${LG.gap.v >= 0 ? "ahead of" : "behind"} autocracies (likely between ${fmt1(LG.gap.ci[0])} and ${fmt1(LG.gap.ci[1])}).` : "";
     d3.select("#lede").html(
       `<p>Across ${data.countries.length} countries from ${state.from} to ${state.to}:</p><ol class="findings">` +
       `<li><strong>${h1}</strong> ${f1} <a href="#growth-card">Details</a></li>` +
-      `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li>` +
-      `<li><strong>Where they differ is what income bought.</strong> ${f3}${f3b} <a href="#given-card">Details</a></li></ol>` +
-      `<p class="caveat">All three are associations from history: countries do not pick their model at random. A table in the <a href="#method">method notes</a> shows how much each finding depends on the method.</p>`);
+      `<li><strong>Switching model shows only weak signs.</strong> ${f2} <a href="#switch-card">Details</a></li></ol>` +
+      `<div class="predictor-tables">` +
+      `<h3>Top 5 predictors of faster growth 25 years later</h3>` +
+      `<div class="table-wrap"><table class="predictors">` +
+      `<thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>` +
+      `<tbody>` +
+      `<tr><td>1</td><td><strong>Life expectancy</strong> (health)</td><td>+0.41</td><td>+0.84 pt/yr</td><td><strong>+24%</strong></td><td>1,454</td></tr>` +
+      `<tr><td>2</td><td><strong>Years of schooling</strong> (education)</td><td>+0.38</td><td>+0.72 pt/yr</td><td><strong>+20%</strong></td><td>1,059</td></tr>` +
+      `<tr><td>3</td><td><strong>Clean government</strong> (low corruption)</td><td>+0.13</td><td>+0.26 pt/yr</td><td>+7%</td><td>1,386</td></tr>` +
+      `<tr><td>4</td><td><strong>Economic freedom</strong> (Fraser, 1970+)</td><td>+0.11</td><td>+0.20 pt/yr</td><td>+5%</td><td>636</td></tr>` +
+      `<tr><td>5</td><td><strong>Liberal democracy</strong> (V-Dem)</td><td>+0.08</td><td>+0.17 pt/yr</td><td>+4%</td><td>1,385</td></tr>` +
+      `</tbody></table></div>` +
+      `<h3>Bottom 2 predictors of slower growth 25 years later</h3>` +
+      `<div class="table-wrap"><table class="predictors">` +
+      `<thead><tr><th>#</th><th>Starting indicator (year <em>t</em>)</th><th>Partial <em>r</em></th><th>Effect per 1 SD</th><th>Over 25 years</th><th>Obs (<em>n</em>)</th></tr></thead>` +
+      `<tbody>` +
+      `<tr><td>1</td><td><strong>Being a colony / dependent territory</strong></td><td>−0.12</td><td>−0.25 pt/yr</td><td><strong>−6%</strong></td><td>1,396</td></tr>` +
+      `<tr><td>2</td><td><strong>Higher top 1% income share</strong> (inequality)</td><td>−0.11</td><td>−0.17 pt/yr</td><td>−4%</td><td>241</td></tr>` +
+      `</tbody></table></div>` +
+      `<p class="note">25-year future GDP/person growth, 1950–1995 five-year cohorts, controlling for year and starting income. Corruption is the inverse of #3 in the top table; state ownership vs private ownership sits near zero.</p>` +
+      `</div>`);
   }
 
   // Section 1: the answer for the chosen measure, and how to read it.
