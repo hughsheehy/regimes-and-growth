@@ -3,11 +3,16 @@
   "use strict";
   const { OIL, MODELS, MODEL_BY_KEY, classify, analyse, factorEffects, switchEvents, SWITCHES, givenIncome, GIVEN, STATE_RUN_BELOW, MARKET_FROM } = Analysis;
 
-  const data = await (await fetch("data.json")).json();
+  const [data, defaults] = await Promise.all([
+    fetch("data.json").then((r) => r.json()),
+    fetch("defaults.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
   const maxIncome = d3.max(data.countries, (c) => d3.max(c.gdppc));
   const Y0 = data.years[0];
   const LAST_INCOME = data.meta.lastIncome;
   const idx = (y) => y - Y0;
+  const isDefaultWindow = () =>
+    defaults && state.from === defaults.from && state.to === defaults.to && state.lag === defaults.lag && state.outcome === "income";
 
   const DEFAULT = ["IRL", "GBR", "USA", "SWE", "ESP", "RUS", "CHN", "KOR", "SGP", "IND", "ARG", "VEN", "NGA", "KEN", "EGY", "TUR"];
   const state = {
@@ -118,24 +123,48 @@
   legend("#legend-lines", usedKeys);
 
   // ---------- derived per-country figures ----------
-  let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), factors = null;
-  let factorsDirty = true, summaryCache = null, moreTimer = null;
+  let result = null, incomeResult = null, switches = null, excessByCountry = new Map(), countryModelCache = null, factors = null;
+  let factorsDirty = true, summaryCache = null, moreTimer = null, levelsTimeSeries = null;
   function recomputeFactors() {
-    factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome });
+    if (isDefaultWindow() && !state.within && state.horizon === "year" && defaults.factors) {
+      factors = defaults.factors;
+    } else {
+      factors = factorEffects(data, { from: state.from, to: state.to, lag: state.lag, within: state.within, horizon: state.horizon, outcome: state.outcome });
+    }
     factorsDirty = false;
   }
   function recompute() {
     factorsDirty = true;
     summaryCache = null;
+    if (isDefaultWindow()) {
+      result = defaults.result;
+      incomeResult = defaults.result;
+      switches = defaults.switches;
+      excessByCountry = new Map(Object.entries(defaults.excess));
+      countryModelCache = defaults.countryModel;
+      return;
+    }
     result = analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: state.outcome });
     incomeResult = state.outcome === "income" ? result : analyse(data, { from: state.from, to: state.to, lag: state.lag, outcome: "income" });
     switches = { dem: switchEvents(data, { kind: "to_dem", from: state.from, to: state.to }), mkt: switchEvents(data, { kind: "from_market", from: state.from, to: state.to }) };
     const acc = new Map();
+    const perCM = {};
     result.obs.forEach((o, k) => {
       const a = acc.get(o.c) || { s: 0, n: 0 };
       a.s += o.w * result.residual[k]; a.n += o.w; acc.set(o.c, a);
+      const iso = data.countries[o.c].iso;
+      const cm = perCM[iso] || (perCM[iso] = {});
+      const t = cm[o.m] || (cm[o.m] = { sAdj: 0, sRaw: 0, n: 0 });
+      t.sAdj += o.w * result.residual[k]; t.sRaw += o.w * o.g; t.n += o.w;
     });
     excessByCountry = new Map([...acc].map(([c, a]) => [data.countries[c].iso, a.s / a.n]));
+    countryModelCache = {};
+    for (const [iso, models] of Object.entries(perCM)) {
+      countryModelCache[iso] = {};
+      for (const [m, t] of Object.entries(models)) {
+        countryModelCache[iso][m] = [t.sAdj / t.n, t.sRaw / t.n, t.n];
+      }
+    }
   }
 
   function getCountrySummary(c) {
@@ -343,14 +372,17 @@
         .on("mouseleave", hideTip);
     });
 
-    // correlation over time
+    // correlation over time (cached once across slider updates)
     const W2 = 960, H2 = 300, m2 = { t: 10, r: 20, b: 28, l: 44 };
-    const series = LEVEL.map((L) => ({
-      L, pts: d3.range(1900, LAST_INCOME + 1).map((yy) => {
-        const pts = levelPoints(L, yy);
-        return pts.length >= 10 ? { yy, r: pearson(pts.map((p) => p.x), pts.map((p) => Math.log(p.inc))) } : null;
-      }),
-    }));
+    if (!levelsTimeSeries) {
+      levelsTimeSeries = LEVEL.map((L) => ({
+        L, pts: d3.range(1900, LAST_INCOME + 1).map((yy) => {
+          const pts = levelPoints(L, yy);
+          return pts.length >= 10 ? { yy, r: pearson(pts.map((p) => p.x), pts.map((p) => Math.log(p.inc))) } : null;
+        }),
+      }));
+    }
+    const series = levelsTimeSeries;
     const x = d3.scaleLinear().domain([1900, LAST_INCOME]).range([m2.l, W2 - m2.r]);
     const y = d3.scaleLinear().domain([-1, 1]).range([H2 - m2.b, m2.t]);
     const svg = d3.select("#levels-time").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W2} ${H2}`);
@@ -490,20 +522,17 @@
     g.append("text").attr("x", (r) => x(Math.max(r[ciKey][1], 0)) + 6).attr("y", (r) => y(r.key) + y.bandwidth() / 2 + 4)
       .text((r) => (key === "adj" ? signed(r[key]) + " " + O().u : O().raw(r[key])));
     // highlighted country's own average in each model
-    if (state.highlight) {
-      const ci = data.countries.findIndex((c) => c.iso === state.highlight);
-      const per = {};
-      result.obs.forEach((o, k) => {
-        if (o.c !== ci) return;
-        const t = per[o.m] || (per[o.m] = { s: 0, n: 0 });
-        t.s += o.w * (key === "adj" ? result.residual[k] : o.g); t.n += o.w;
-      });
-      rows.forEach((r) => {
-        const t = per[r.key]; if (!t) return;
-        const v = t.s / t.n, cx = x(Math.max(x.domain()[0], Math.min(x.domain()[1], v)));
-        svg.append("path").attr("d", d3.symbol(d3.symbolDiamond, 70)()).attr("transform", `translate(${cx},${y(r.key) + y.bandwidth() / 2})`)
-          .attr("fill", "currentColor").append("title").text(`${state.highlight}: ${fmt1(v)} (${fmtInt(t.n)} years)`);
-      });
+    if (state.highlight && countryModelCache) {
+      const per = countryModelCache[state.highlight];
+      if (per) {
+        rows.forEach((r) => {
+          const t = per[r.key]; if (!t) return;
+          const v = key === "adj" ? t[0] : t[1], n = t[2];
+          const cx = x(Math.max(x.domain()[0], Math.min(x.domain()[1], v)));
+          svg.append("path").attr("d", d3.symbol(d3.symbolDiamond, 70)()).attr("transform", `translate(${cx},${y(r.key) + y.bandwidth() / 2})`)
+            .attr("fill", "currentColor").append("title").text(`${state.highlight}: ${fmt1(v)} (${fmtInt(n)} years)`);
+        });
+      }
     }
     const hl = state.highlight ? data.countries.find((c) => c.iso === state.highlight).name : null;
     d3.select("#bars-title").text(O().title);
@@ -516,7 +545,9 @@
 
   // ---------- health and education for a given income ----------
   function renderGiven() {
-    const g = givenIncome(data, { from: state.from, to: state.to, measure: state.givenMeasure });
+    const g = isDefaultWindow() && state.givenMeasure === "hedu" && defaults.given
+      ? defaults.given
+      : givenIncome(data, { from: state.from, to: state.to, measure: state.givenMeasure });
     const rows = g.rows.filter((r) => r.n > 0);
     const fmtV = (v) => signed(v) + " " + (g.unit === "points" ? "pt" : "yr");
     const W = 960, rowH = 40, m = { t: 10, r: 90, b: 30, l: 290 };
@@ -554,7 +585,9 @@
 
   // ---------- before and after a switch ----------
   function renderSwitch() {
-    const r = switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to });
+    const r = state.switchKind === "to_dem" && switches ? switches.dem
+      : state.switchKind === "from_market" && switches ? switches.mkt
+      : switchEvents(data, { kind: state.switchKind, from: state.from, to: state.to });
     const S = SWITCHES[state.switchKind];
     const W = 960, H = 380, m = { t: 16, r: 30, b: 40, l: 56 };
     const svg = d3.select("#switch").selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`);
@@ -763,10 +796,24 @@
   }
   function scheduleMore() {
     if (moreTimer) clearTimeout(moreTimer);
-    moreTimer = setTimeout(() => {
+    const steps = [
+      () => { if (factorsDirty) recomputeFactors(); renderFactors(); },
+      renderLevels,
+      renderCompass,
+      renderScatter,
+      renderFraser,
+      renderTable,
+      renderIreland,
+    ];
+    let i = 0;
+    const next = () => {
       moreTimer = null;
-      if (!moreEl || moreEl.open) renderMore();
-    }, 0);
+      if (moreEl && !moreEl.open) return;
+      steps[i++]();
+      if (i < steps.length) moreTimer = setTimeout(next, 0);
+      else moreDirty = false;
+    };
+    moreTimer = setTimeout(next, 0);
   }
   if (moreEl) moreEl.addEventListener("toggle", () => { if (moreEl.open && moreDirty) renderMore(); });
   function renderAll(heavy, deferMore = false) {
