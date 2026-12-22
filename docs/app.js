@@ -18,9 +18,7 @@
 
   const fmt1 = d3.format(".1f"), fmt2 = d3.format(".2f"), fmtInt = d3.format(",.0f");
   const signed = (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt1(Math.abs(r)); };
-  // Wording for each outcome the page can explain. Rates: income in percentage
-  // points a year; life expectancy in years gained per decade; HDI (0-100) in
-  // points gained per decade.
+  // Wording for the income growth outcome.
   const OUT = {
     income: {
       noun: "growth", short: "Growth", did: "grew", period: "year", unit: "points a year", u: "pt", rawUnit: "% a year", raw: (v) => fmt1(v) + "%",
@@ -31,28 +29,6 @@
       what: "Each country-year with income in that year and the next gives one growth figure (the change in log income, in percent), compared with the average growth of all the countries in the data in that same year.",
       title: "Did any model grow faster?", faster: "faster or slower growth",
       note: "Income: GDP per person, adjusted for inflation and for price differences between countries (Maddison Project, 2011 international dollars).",
-    },
-    life: {
-      noun: "gain in life expectancy", short: "Life expectancy gain", did: "gained", period: "period", unit: "years of life expectancy per decade", u: "yr/decade", rawUnit: "years per decade", raw: (v) => fmt1(v) + " yr",
-      gap: (v) => `${fmt1(Math.abs(v))} years of life expectancy per decade ${v > 0 ? "more" : "less"}`,
-      bench: "the expected gain", benchTag: "expected", levelEach: "how long people already lived in each country",
-      explain: () => `Each bar compares a country's gain with its <em>expected gain</em>: the average gain of the countries that started at a similar life expectancy (in the same five-year band, for example 60 to 65) in the same years. Life expectancy cannot be compared with a plain average, because gains are large where lives are short and small where they are already long.`,
-      catchUp: () => `Gains depend a lot on where a country starts: they are largest where lives are short and small where lives are already long, and not along a straight line. So each country is compared with countries whose life expectancy started in the same five-year band (for example 60 to 65) in the same years.`,
-      example: (a) => `if the expected gain was <strong>3.0 years per decade</strong> and the country actually gained <strong>${fmt1(3 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
-      what: "Each gap between two published life expectancy figures (one year apart from 1950, up to five years apart before that) gives one gain, in years per decade.",
-      title: "Did any model raise life expectancy faster?", faster: "faster or slower gains in life expectancy",
-      note: "Life expectancy at birth, in years (Our World in Data). Before 1950 many countries have a figure only every five or ten years; gaps longer than five years are left out. Life expectancy is dropped from the factor list, since it would be compared with itself.",
-    },
-    hdi: {
-      noun: "gain in human development", short: "HDI gain", did: "gained", period: "period", unit: "HDI points per decade", u: "pt/decade", rawUnit: "HDI points per decade", raw: (v) => fmt1(v),
-      gap: (v) => `${fmt1(Math.abs(v))} HDI points per decade ${v > 0 ? "more" : "less"}`,
-      bench: "the expected gain", benchTag: "expected", levelEach: "how developed each country already was",
-      explain: () => `Each bar compares a country's gain with its <em>expected gain</em>: the average gain of the countries that started in the same ten-point band of the index (for example 60 to 70) in the same years. A plain average will not do here, because gains are fastest in the middle of the scale and slow at both ends, where there is less room left to rise.`,
-      catchUp: () => `Gains rise and then fall with the starting level: they are fastest for countries between about 30 and 60, and slower at the bottom and near the top, where there is less room left to rise. So each country is compared with countries that started in the same ten-point band (for example 60 to 70) in the same years, rather than along a straight line.`,
-      example: (a) => `if the expected gain was <strong>5.0 HDI points per decade</strong> and the country actually gained <strong>${fmt1(5 + a)}</strong>, the figure is <strong>${signed(a)}</strong>.`,
-      what: "The HDI is calculated every five years, so each five-year step gives one gain, in HDI points (0–100) per decade.",
-      title: "Did any model raise human development faster?", faster: "faster or slower gains in human development",
-      note: `A composite index<sup><a href="#hdi-note">*</a></sup>, 0 to 100, every five years: the geometric mean of three scores for health (life expectancy), education (years of schooling) and income (GDP per person). Unlike the "augmented" HDI it leaves out democracy on purpose, so democracies do not score higher by construction. It still contains income, so it overlaps with the income view. Nigeria and Ethiopia have no schooling series, so no HDI. Life expectancy is dropped from the factor list, since it is part of the index.`,
     },
   };
   const O = () => OUT[state.outcome];
@@ -584,7 +560,7 @@
     d3.select("#switch-note").text(
       `${r.events.length} switches ${S.label} in ${r.countries} countries, ${state.from}–${state.to}. Income compared with the year before the switch: ` +
       [say(10), say(25)].filter(Boolean).join("; ") + ". " +
-      (at(25) && at(25).n < 25 ? `Only ${at(25).n} switches can be followed for 25 years, so the later part of the line rests on few countries. ` : "") +
+      (at(25) && at(25).n < 25 ? `Only ${at(25).n} switches remain at year 25 (${at(25).noMatch} dropped for lacking 3 same-region comparisons, ${at(25).censored} outside the data range or missing income), so the later part of the line rests on few countries. ` : at(25) && at(25).noMatch > 0 ? `At year 25, ${at(25).n} switches remain (${at(25).noMatch} dropped for lacking 3 same-region comparisons, ${at(25).censored} outside the data range or missing income). ` : "") +
       (state.switchKind === "from_market" ? (() => { const st = r.events.filter((e) => e.went === "state"); return `Almost all of these moves were to a mixed economy, which is still largely a market one; only ${st.length} went to a state-run economy within five years (${st.map((e) => `${e.name} ${e.year}`).join(", ")}, marked * below), too few to show on their own. Some moves are small changes in V-Dem's score that cross the line (Croatia in 2025, for example), while others are real nationalizations (the United Kingdom in 1946).`; })() : ""));
     d3.select("#switch-list").text(r.events.map((e) => `${e.name} ${e.year}${e.went === "state" && state.switchKind === "from_market" ? "*" : ""}`).join(", "));
   }
@@ -751,10 +727,19 @@
     });
   }
 
+  const moreEl = document.getElementById("more");
+  let moreDirty = true;
+  function renderMore() {
+    renderFactors(); renderLevels(); renderCompass(); renderScatter(); renderFraser(); renderTable(); renderIreland();
+    moreDirty = false;
+  }
+  if (moreEl) moreEl.addEventListener("toggle", () => { if (moreEl.open && moreDirty) renderMore(); });
   function renderAll(heavy) {
     if (heavy) recompute();
     d3.select("#outcome-note").html(O().note);
-    renderLede(); renderHowTo(); renderFactors(); renderLevels(); renderLines(); renderBars(); renderSwitch(); renderGiven(); renderCompass(); renderScatter(); renderFraser(); renderTable(); renderIreland();
+    renderLede(); renderHowTo(); renderLines(); renderBars(); renderSwitch(); renderGiven();
+    if (!moreEl || moreEl.open) renderMore();
+    else moreDirty = true;
   }
 
   // ---------- Ireland and the UK before independence ----------

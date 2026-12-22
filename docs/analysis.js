@@ -38,29 +38,24 @@
 
   // One observation per country-year with income in both t and t+1 (no interpolation).
   // lag: the model is taken from year t - lag.
-  // What is being explained. change() gives the rate per period between two
-  // published figures n years apart; level() is the starting level that the
-  // "expected" adjustment allows for (poorer or less healthy countries catch up).
+  // What is being explained: income growth per person (log change * 100 / n).
+  // Compared with the average growth of all countries in the same year only.
+  // Starting income is deliberately not adjusted for by default: if a model
+  // helped make countries rich, adjusting for income would take away its credit.
   const OUTCOMES = {
-    // Income: compared with the average growth of all countries in the same
-    // year only. Starting income is deliberately not adjusted for: if a model
-    // helped make countries rich, adjusting for income would take away its credit.
-    // level 0 makes the straight-line term vanish, leaving year averages.
     income: { series: "gdppc", maxGap: 1, change: (a, b, n) => (100 * Math.log(b / a)) / n, level: () => 0, skipFactors: [] },
-    // band: compare with countries in the same band of starting level rather
-    // than along a straight line, because gains rise and then fall with level
-    life: { series: "life", maxGap: 5, change: (a, b, n) => (10 * (b - a)) / n, level: (a) => a, band: 5, skipFactors: ["life"] },
-    hdi: { series: "hdi", maxGap: 5, change: (a, b, n) => (1000 * (b - a)) / n, level: (a) => a, band: 0.1, skipFactors: ["life"] },
   };
 
   // One observation per pair of consecutive published figures at most maxGap
   // years apart (for income, consecutive years only). Nothing is interpolated.
   // w = years covered, used as the weight. The model is taken from year t - lag.
-  function observations(data, from, to, lag, outcome = "income") {
+  function observations(data, from, to, lag, outcome = "income", opts = {}) {
     const O = OUTCOMES[outcome];
+    const { dropOil = false, adjustIncome = false } = opts;
     const y0 = data.years[0];
     const obs = [];
     data.countries.forEach((c, ci) => {
+      if (dropOil && OIL.has(c.iso)) return;
       const v = c[O.series];
       for (let y = from; y < to; y++) {
         const a = v[y - y0];
@@ -69,27 +64,38 @@
         for (let k = 1; k <= O.maxGap && y + k <= to; k++) if (v[y + k - y0] != null) { y2 = y + k; break; }
         if (y2 == null) continue;
         const m = classify(c, y - y0 - lag);
-        if (m != null) obs.push({ c: ci, year: y, g: O.change(a, v[y2 - y0], y2 - y), lny: O.level(a), band: O.band ? Math.floor(a / O.band) : null, m, w: y2 - y });
+        if (m != null) {
+          obs.push({
+            c: ci, reg: c.region, year: y,
+            g: O.change(a, v[y2 - y0], y2 - y),
+            lny: adjustIncome ? Math.log(a) : O.level(a),
+            band: O.band ? Math.floor(a / O.band) : null,
+            m, w: y2 - y,
+          });
+        }
         y = y2 - 1; // next interval starts where this one ends
       }
     });
     return obs;
   }
 
-  // Change in excess of what the year and the starting level predict:
-  // year fixed effects plus starting level, by Frisch-Waugh (demean within year), weighted.
-  function residuals(obs) {
-    const byYear = new Map();
-    if (obs.length && obs[0].band != null) return residualsBanded(obs);
+  // Change in excess of what the year (or year × region) and optional starting
+  // level predict: by Frisch-Waugh (demean within group), weighted.
+  function residuals(obs, opts = {}) {
+    const { byRegion = false } = opts;
+    const byGroup = new Map();
+    if (obs.length && obs[0].band != null) return residualsBanded(obs, opts);
+    const gKey = (o) => (byRegion ? o.year + "|" + o.reg : o.year);
     obs.forEach((o) => {
-      let s = byYear.get(o.year);
-      if (!s) byYear.set(o.year, (s = { w: 0, g: 0, x: 0 }));
+      const k = gKey(o);
+      let s = byGroup.get(k);
+      if (!s) byGroup.set(k, (s = { w: 0, g: 0, x: 0 }));
       s.w += o.w; s.g += o.w * o.g; s.x += o.w * o.lny;
     });
     let sxy = 0, sxx = 0;
     const gt = new Float64Array(obs.length), xt = new Float64Array(obs.length);
     obs.forEach((o, k) => {
-      const s = byYear.get(o.year);
+      const s = byGroup.get(gKey(o));
       gt[k] = o.g - s.g / s.w;
       xt[k] = o.lny - s.x / s.w;
       sxy += o.w * gt[k] * xt[k];
@@ -101,17 +107,24 @@
     return { e, beta };
   }
 
-  // Year effects plus starting-level band effects, weighted, by alternating
-  // demeaning until it settles.
-  function residualsBanded(obs) {
+  // Year (or year × region) effects plus starting-level band effects, weighted,
+  // by alternating demeaning until it settles.
+  function residualsBanded(obs, opts = {}) {
+    const { byRegion = false } = opts;
     const n = obs.length, e = new Float64Array(n), w = new Float64Array(n);
     const ky = new Int32Array(n), kb = new Int32Array(n);
-    let yMin = Infinity, bMin = Infinity;
-    for (const o of obs) { if (o.year < yMin) yMin = o.year; if (o.band < bMin) bMin = o.band; }
+    const yMap = new Map();
+    let bMin = Infinity;
+    for (const o of obs) if (o.band < bMin) bMin = o.band;
     let ny = 0, nb = 0;
     obs.forEach((o, k) => {
-      e[k] = o.g; w[k] = o.w; ky[k] = o.year - yMin; kb[k] = o.band - bMin;
-      if (ky[k] >= ny) ny = ky[k] + 1; if (kb[k] >= nb) nb = kb[k] + 1;
+      e[k] = o.g; w[k] = o.w;
+      const gk = byRegion ? o.year + "|" + o.reg : o.year;
+      let yi = yMap.get(gk);
+      if (yi === undefined) { yi = ny++; yMap.set(gk, yi); }
+      ky[k] = yi;
+      kb[k] = o.band - bMin;
+      if (kb[k] >= nb) nb = kb[k] + 1;
     });
     const pass = (K, m) => {
       const s = new Float64Array(m), t = new Float64Array(m);
@@ -168,9 +181,9 @@
   // Estimates by model, raw and adjusted, with 95% intervals from a bootstrap
   // that resamples whole countries (years of one country are not independent).
   function analyse(data, opts) {
-    const { from, to, lag = 0, outcome = "income", reps = 400, seed = 7 } = opts;
-    const obs = observations(data, from, to, lag, outcome);
-    const res = residuals(obs);
+    const { from, to, lag = 0, outcome = "income", reps = 400, seed = 7, dropOil = false, adjustIncome = false, byRegion = false } = opts;
+    const obs = observations(data, from, to, lag, outcome, { dropOil, adjustIncome });
+    const res = residuals(obs, { byRegion });
     const raw = meansByModel(obs, obs.map((o) => o.g));
     const adj = meansByModel(obs, res.e);
 
@@ -189,7 +202,7 @@
         const pick = byCountry.get(ids[Math.floor(rand() * ids.length)]);
         for (const o of pick) sample.push(o);
       }
-      const rr = residuals(sample);
+      const rr = residuals(sample, { byRegion });
       const mr = meansByModel(sample, sample.map((o) => o.g));
       const ma = meansByModel(sample, rr.e);
       for (const k in mr) draws.raw[k].push(mr[k]);
@@ -237,42 +250,63 @@
   function factorEffects(data, opts) {
     const { from, to, lag = 1, within = false, horizon = "year", outcome = "income", reps = 300, seed = 11 } = opts;
     const obs = observations(data, from, to, lag, outcome);
-    const res = residuals(obs);
     const y0 = data.years[0];
-    return FACTORS.filter((f) => !OUTCOMES[outcome].skipFactors.includes(f.key)).map((f) => {
+    const byCAll = new Map();
+    obs.forEach((o) => { if (!byCAll.has(o.c)) byCAll.set(o.c, []); byCAll.get(o.c).push(o); });
+    const allIds = [...byCAll.keys()];
+
+    function buildPts(obsArr, residArr, f) {
       const pts = [];
       if (horizon === "decade") {
         // Average growth above expected per country and calendar decade (at least
-        // 8 of its 10 years), against the factor at the start of the decade.
+        // 8 of its 10 years), against the factor near the start of the decade (within 2 years).
         const dec = new Map();
-        obs.forEach((o, k) => {
-          const d0 = Math.floor(o.year / 10) * 10, key = o.c + "_" + d0;
-          const t = dec.get(key) || { c: o.c, d0, s: 0, n: 0 };
-          t.s += o.w * res.e[k]; t.n += o.w; dec.set(key, t);
+        obsArr.forEach((o, k) => {
+          const d0 = Math.floor(o.year / 10) * 10, key = (o.b ?? o.c) + "_" + d0;
+          const t = dec.get(key) || { c: o.c, b: o.b, d0, s: 0, n: 0 };
+          t.s += o.w * residArr[k]; t.n += o.w; dec.set(key, t);
         });
         dec.forEach((t) => {
           if (t.n < 8) return;
           let v = null;
-          for (let y = t.d0; y < t.d0 + 10 && v == null; y++) v = f.get(data.countries[t.c], y - y0 - lag);
-          if (v != null) pts.push({ c: t.c, x: v, e: t.s / t.n });
+          for (let y = t.d0; y <= t.d0 + 2 && v == null; y++) v = f.get(data.countries[t.c], y - y0 - lag);
+          if (v != null) pts.push({ c: t.c, b: t.b, x: v, e: t.s / t.n });
         });
       } else {
-        obs.forEach((o, k) => {
+        obsArr.forEach((o, k) => {
           const v = f.get(data.countries[o.c], o.year - y0 - lag);
-          if (v != null) pts.push({ c: o.c, x: v, e: res.e[k] });
+          if (v != null) pts.push({ c: o.c, b: o.b, x: v, e: residArr[k] });
         });
       }
-      const est = (sample) => {
-        let xs = sample.map((p) => p.x), es = sample.map((p) => p.e);
+      return pts;
+    }
+
+    const resFull = residuals(obs);
+    // Pre-generate bootstrap country draws so residuals are recomputed cleanly per draw
+    const rand = rng(seed);
+    const bootSamples = [];
+    for (let r = 0; r < reps; r++) {
+      const sample = [];
+      for (let j = 0; j < allIds.length; j++) {
+        // tag each draw so a country drawn twice is demeaned as two clusters
+        for (const o of byCAll.get(allIds[Math.floor(rand() * allIds.length)])) sample.push({ ...o, b: j });
+      }
+      bootSamples.push({ sample, e: residuals(sample).e });
+    }
+
+    return FACTORS.filter((f) => !OUTCOMES[outcome].skipFactors.includes(f.key)).map((f) => {
+      const pts = buildPts(obs, resFull.e, f);
+      const est = (samplePts) => {
+        let xs = samplePts.map((p) => p.x), es = samplePts.map((p) => p.e);
         if (within) {
           const g = new Map();
-          sample.forEach((p, k) => {
+          samplePts.forEach((p, k) => {
             const key = p.b ?? p.c;
             const t = g.get(key) || { x: 0, e: 0, n: 0 };
             t.x += xs[k]; t.e += es[k]; t.n++; g.set(key, t);
           });
-          xs = xs.map((x, k) => { const t = g.get(sample[k].b ?? sample[k].c); return x - t.x / t.n; });
-          es = es.map((e, k) => { const t = g.get(sample[k].b ?? sample[k].c); return e - t.e / t.n; });
+          xs = xs.map((x, k) => { const t = g.get(samplePts[k].b ?? samplePts[k].c); return x - t.x / t.n; });
+          es = es.map((e, k) => { const t = g.get(samplePts[k].b ?? samplePts[k].c); return e - t.e / t.n; });
         }
         const n = xs.length;
         if (n < 20) return null;
@@ -284,23 +318,15 @@
         return { b: (sxe / sxx) * sd, r: sxe / Math.sqrt(sxx * see) };
       };
       const point = est(pts);
-      const byC = new Map();
-      pts.forEach((p) => { if (!byC.has(p.c)) byC.set(p.c, []); byC.get(p.c).push(p); });
-      const ids = [...byC.keys()];
-      const rand = rng(seed);
       const bs = [];
-      for (let r = 0; r < reps; r++) {
-        const sample = [];
-        for (let j = 0; j < ids.length; j++) {
-          // tag each draw so a country drawn twice is demeaned as two clusters
-          for (const p of byC.get(ids[Math.floor(rand() * ids.length)])) sample.push({ ...p, b: j });
-        }
-        const e = est(sample);
-        if (e) bs.push(e.b);
+      for (const { sample, e } of bootSamples) {
+        const resEst = est(buildPts(sample, e, f));
+        if (resEst) bs.push(resEst.b);
       }
       bs.sort((a, b) => a - b);
+      const countries = new Set(pts.map((p) => p.c)).size;
       return {
-        key: f.key, label: f.label, source: f.source, n: pts.length, countries: ids.length,
+        key: f.key, label: f.label, source: f.source, n: pts.length, countries,
         b: point ? point.b : null, r: point ? point.r : null,
         ci: [quantile(bs, 0.025), quantile(bs, 0.975)],
       };
@@ -328,7 +354,7 @@
     return Object.entries(n).sort((p, q) => q[1] - p[1])[0][0];
   }
   function givenIncome(data, opts) {
-    const { from, to, measure = "hedu", reps = 400, seed = 9, bandWidth = 0.25, span = 20, dropOil = false } = opts;
+    const { from, to, measure = "hedu", reps = 400, seed = 9, bandWidth = 0.25, span = 20, dropOil = false, byRegion = false } = opts;
     const G = GIVEN[measure], y0 = data.years[0];
     const obs = [];
     data.countries.forEach((c, ci) => {
@@ -337,10 +363,10 @@
         const i = y - y0, v = G.get(c, i), inc = c.gdppc[i];
         if (v == null || inc == null) continue;
         const m = mainModel(c, i, span);
-        if (m) obs.push({ c: ci, year: y, g: v, band: Math.floor(Math.log(inc) / bandWidth), lny: Math.log(inc), m, w: 1 });
+        if (m) obs.push({ c: ci, reg: c.region, year: y, g: v, band: Math.floor(Math.log(inc) / bandWidth), lny: Math.log(inc), m, w: 1 });
       }
     });
-    const res = residualsBanded(obs);
+    const res = residualsBanded(obs, { byRegion });
     const raw = meansByModel(obs, obs.map((o) => o.g)), adj = meansByModel(obs, res.e);
     const byC = new Map();
     obs.forEach((o) => { if (!byC.has(o.c)) byC.set(o.c, []); byC.get(o.c).push(o); });
@@ -350,7 +376,7 @@
     for (let b = 0; b < reps; b++) {
       const sample = [];
       for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
-      const re = residualsBanded(sample).e;
+      const re = residualsBanded(sample, { byRegion }).e;
       const ma = meansByModel(sample, re);
       for (const k in ma) draws[k].push(ma[k]);
       const gm = groupMeans(sample, re);
@@ -388,7 +414,11 @@
   // the comparison countries: those on the old side in t-1 that did not
   // cross at any point from t to t+h.
   function switchEvents(data, opts) {
-    const { kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5, match = Math.log(2), sameRegion = true, dropOil = true, dest = null } = opts;
+    const {
+      kind, from, to, pre = 10, post = 25, settled = 5, reps = 300, seed = 5,
+      match = Math.log(2), sameRegion = true, dropOil = true, dest = null,
+      minJump = 0, agg = "mean", condControls = true,
+    } = opts;
     const S = SWITCHES[kind];
     const y0 = data.years[0], n = data.years.length;
     const C = data.countries;
@@ -401,6 +431,9 @@
       return out;
     });
     const events = [];
+    const noMatchByH = {};
+    const censoredByH = {};
+    for (let h = -pre; h <= post; h++) { noMatchByH[h] = 0; censoredByH[h] = 0; }
     C.forEach((c, ci) => {
       if (dropOil && OIL.has(c.iso)) return;
       for (let i = settled; i < n; i++) {
@@ -409,12 +442,15 @@
         let ok = true;
         for (let k = 1; k <= settled; k++) if (side[ci][i - k] !== false) { ok = false; break; }
         if (!ok || lny[ci][i - 1] == null) continue;
+        if (minJump > 0 && (kind === "to_market" || kind === "from_market")) {
+          if (c.stown[i] == null || c.stown[i - 1] == null || Math.abs(c.stown[i] - c.stown[i - 1]) < minJump) continue;
+        }
         const path = {};
         for (let h = -pre; h <= post; h++) {
           const j = i + h;
-          if (j < 0 || j >= n || lny[ci][j] == null) continue;
-          // comparison: on the old side at t-1, no crossing from t to t+max(h,0)
-          const last = i + Math.max(h, 0);
+          if (j < 0 || j >= n || lny[ci][j] == null) { censoredByH[h]++; continue; }
+          // comparison: on the old side at t-1, and (if condControls) no crossing from t to t+max(h,0)
+          const last = condControls ? i + Math.max(h, 0) : i;
           const diffs = [];
           for (let k = 0; k < C.length; k++) {
             if (k === ci || side[k][i - 1] !== false || crossAt[k][i] <= last) continue;
@@ -429,6 +465,7 @@
           // the median comparison country, so that a few oil booms or wars
           // among the comparison countries do not set the benchmark
           if (diffs.length >= 3) path[h] = 100 * ((lny[ci][j] - lny[ci][i - 1]) - quantile(diffs.sort((p, q) => p - q), 0.5));
+          else noMatchByH[h]++;
         }
         // where a move away from a market economy went: state-run if state
         // ownership fell below the state-run line within five years, else mixed
@@ -441,10 +478,12 @@
     });
     const hs = [];
     for (let h = -pre; h <= post; h++) hs.push(h);
-    const meanAt = (evs, h) => {
-      let s = 0, m = 0;
-      for (const e of evs) if (e.path[h] != null) { s += e.path[h]; m++; }
-      return m ? { v: s / m, n: m } : null;
+    const aggAt = (evs, h) => {
+      const vals = [];
+      for (const e of evs) if (e.path[h] != null) vals.push(e.path[h]);
+      if (!vals.length) return null;
+      if (agg === "median") return { v: quantile(vals.sort((p, q) => p - q), 0.5), n: vals.length };
+      return { v: vals.reduce((a, b) => a + b, 0) / vals.length, n: vals.length };
     };
     // bootstrap over countries (a country can have several events)
     const byC = new Map();
@@ -455,13 +494,13 @@
     for (let r = 0; r < reps && ids.length; r++) {
       const sample = [];
       for (let j = 0; j < ids.length; j++) sample.push(...byC.get(ids[Math.floor(rand() * ids.length)]));
-      hs.forEach((h, k) => { const m = meanAt(sample, h); if (m) draws[k].push(m.v); });
+      hs.forEach((h, k) => { const m = aggAt(sample, h); if (m) draws[k].push(m.v); });
     }
     const pct = (x) => 100 * (Math.exp(x / 100) - 1); // log points -> percent
     const series = hs.map((h, k) => {
-      const m = meanAt(events, h);
+      const m = aggAt(events, h);
       const d = draws[k].sort((a, b) => a - b);
-      return m && m.n >= 5 ? { h, v: pct(m.v), n: m.n, lo: pct(quantile(d, 0.025)), hi: pct(quantile(d, 0.975)) } : null;
+      return m && m.n >= 5 ? { h, v: pct(m.v), n: m.n, noMatch: noMatchByH[h], censored: censoredByH[h], lo: pct(quantile(d, 0.025)), hi: pct(quantile(d, 0.975)) } : null;
     }).filter(Boolean);
     return { kind, label: S.label, events, series, countries: ids.length };
   }

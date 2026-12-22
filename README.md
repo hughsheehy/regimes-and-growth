@@ -20,8 +20,9 @@ public data and changes how it is done:
   it is shown for comparison only.
 - **Uncertainty shown.** Every estimate has a 95% interval from a bootstrap
   that resamples whole countries.
-- **No filled-in years.** Growth is only counted between two years that both
-  have a published income figure.
+- **No interpolated years.** Growth is only counted between two years that both
+  have a published income figure (Ireland 1900–1912 is chained from Andersson
+  and Lennard's annual estimates, and 2023–2025 from World Bank growth).
 - **Growth credited to the model at the start of each year by default,** so a
   crisis that brings down a government is not blamed on its successor.
 - **Compared with the same-year average.** Each country-year's growth is
@@ -54,19 +55,25 @@ The page leads with three findings, each with one chart and fixed methods:
 
 1. Democracies taken together grew a little faster (about 0.2 points a year)
    than the average of all countries in the same year; no single model is
-   clearly ahead on its own.
+   clearly ahead on its own. That edge comes mostly from 1950–1989 and largely
+   disappears within the same year and region (+0.05 points a year).
 2. Before and after a switch of model, the signs are weak: becoming a
    democracy is followed by higher income and moving from a market economy to
    a mixed one by lower income, but neither is clear of chance. Only 5 of the
    54 moves away from a market economy went to a state-run economy, too few
-   to measure on their own.
+   to measure on their own. Same-region matching drops 49 of the 75 uncensored
+   democratization events for lacking three comparison countries.
 3. Models differ in what income bought: for the same income, people lived
    longer in market democracies and in state-run autocracies. Taken together,
    democracies came out about 2 years ahead of autocracies in life
-   expectancy, with similar clear gaps in schooling and the HDI.
+   expectancy, with similar clear gaps in schooling and the HDI. Leaving out
+   oil exporters halves those gaps (life expectancy +1.1 years, HDI +1.1
+   points) and erases the schooling gap (+0.1 years); comparing within the
+   same year and region removes the state-run autocracy edge (+2.4 to +0.1
+   years).
 
 A table in the method notes shows how each finding changes under the
-alternative choices that were tried. Further charts are in a collapsed
+alternative choices that were tried (reproducible via `node scripts/robustness.js`). Further charts are in a collapsed
 "More charts" section. It includes a chart of Ireland against the United Kingdom, 1842–1913,
 from Andersson and Lennard's Irish estimates and Maddison. Ireland's GDP
 since about 2000 is inflated by multinationals' profits; the page notes this

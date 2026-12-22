@@ -112,13 +112,14 @@ def main():
     global COUNTRIES
     years = list(range(FIRST, LAST + 1))
 
-    mad = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
+    mad_all = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
     vn = pd.read_csv(RAW / "V-Dem-CY-Full+Others-v16.csv", usecols=["country_text_id", "country_name"], low_memory=False)
     fraser_names = set(pd.read_excel(RAW / "EFW_2026_For_Researchers.xlsx", sheet_name="EFW Ratings 1950-1965").iloc[:, 1].dropna())
-    COUNTRIES = select(mad, dict(zip(vn.country_text_id, vn.country_name)), fraser_names)
+    COUNTRIES = select(mad_all, dict(zip(vn.country_text_id, vn.country_name)), fraser_names)
     dropped = [iso for iso in NAMED if iso not in COUNTRIES]
     print(f"rule keeps {len(COUNTRIES)} countries; earlier ones that fail it: {dropped}")
-    mad = mad[mad.countrycode.isin(COUNTRIES)].set_index(["countrycode", "year"]).gdppc
+    gbr = mad_all[mad_all.countrycode == "GBR"].set_index("year").gdppc
+    mad = mad_all[mad_all.countrycode.isin(COUNTRIES)].set_index(["countrycode", "year"]).gdppc
     mad_last = int(mad.reset_index().year.max())
 
     # After Maddison's last year, carry each country's income forward with the
@@ -148,8 +149,6 @@ def main():
         irl_filled = sorted(y for _, y in add)
         mad = pd.concat([mad.dropna(), pd.Series(add, name="gdppc").rename_axis(["countrycode", "year"])]).sort_index()
     # Ireland against the United Kingdom, 1842-1913, for the separate chart.
-    mad_all = pd.read_excel(RAW / "mpd2023_web.xlsx", sheet_name="Full data")
-    gbr = mad_all[mad_all.countrycode == "GBR"].set_index("year").gdppc
     irl_uk = [[int(y), round(float(irl[y] * k)), round(float(gbr[y]))] for y in irl.index if y in gbr.index and pd.notna(gbr[y])] if irl_filled else []
 
     vcols = ["country_text_id", "year", "v2x_libdem", "v2x_regime", "v2clstown_osp",
@@ -184,7 +183,7 @@ def main():
     inc_lo, inc_hi = np.log(100 * to2011), np.log(47000 * to2011)
 
     def life_near(iso, y):
-        for d in (0, 1, -1, 2, -2):
+        for d in (0, -1, 1, -2, 2):
             v = life.get((iso, y + d))
             if v is not None and not pd.isna(v):
                 return float(v)
@@ -255,7 +254,7 @@ def main():
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
             "life": "Life expectancy: Riley (2005), Zijdeman et al. (2015), HMD, UN WPP (2024), via Our World in Data",
-            "wb": "From 2023: Maddison 2022 carried forward with World Bank growth in GDP per person, PPP constant prices (NY.GDP.PCAP.PP.KD); none for Cuba, Taiwan or Venezuela",
+            "wb": "From 2023: Maddison 2022 carried forward with World Bank growth in GDP per person, PPP constant prices (NY.GDP.PCAP.PP.KD); Cuba, Syria, Taiwan, Venezuela and Yemen stop in 2022, Afghanistan in 2024",
             "school": "Mean years of schooling: Barro and Lee (2015), Lee and Lee (2016), via Our World in Data",
             "hdi": "Historical HDI built from life expectancy, schooling and Maddison income with Prados de la Escosura's formula, without his freedom index",
             "top1": "Top 1% pre-tax income share: World Inequality Database (2026), via Our World in Data",
