@@ -68,7 +68,7 @@ const s2a = [
   ["Three settled years, not five", { kind: "to_dem", sameRegion: true, dropOil: true, settled: 3 }],
   ["Income within 1.5x, not 2x", { kind: "to_dem", sameRegion: true, dropOil: true, match: Math.log(1.5) }],
   ["Median across switchers", { kind: "to_dem", sameRegion: true, dropOil: true, agg: "median" }],
-  ["No future-conditioning on controls", { kind: "to_dem", sameRegion: true, dropOil: true, condControls: false }],
+  ["Comparison countries may switch later", { kind: "to_dem", sameRegion: true, dropOil: true, condControls: false }],
 ];
 for (const [label, opts] of s2a) {
   const r = Analysis.switchEvents(data, { from: 1900, to: TO, ...opts });
@@ -86,7 +86,7 @@ const s2b = [
   ["Income within 1.5x, not 2x", { kind: "from_market", sameRegion: true, dropOil: true, match: Math.log(1.5) }],
   ["Min jump >= 0.25 on 0–4 scale", { kind: "from_market", sameRegion: true, dropOil: true, minJump: 0.25 }],
   ["Median across switchers", { kind: "from_market", sameRegion: true, dropOil: true, agg: "median" }],
-  ["No future-conditioning on controls", { kind: "from_market", sameRegion: true, dropOil: true, condControls: false }],
+  ["Comparison countries may switch later", { kind: "from_market", sameRegion: true, dropOil: true, condControls: false }],
 ];
 for (const [label, opts] of s2b) {
   const r = Analysis.switchEvents(data, { from: 1900, to: TO, ...opts });
