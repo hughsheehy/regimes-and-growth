@@ -10,8 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="data.json" as="fetch" crossorigin>
 <link rel="preload" href="defaults.json" as="fetch" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,7 +30,14 @@
     </p>
     <p class="credit">Inspired by <a href="https://www.linkedin.com/in/manuelfernandezbornay/?locale=en" rel="noopener">Manuel Fernandez Bornay</a></p>
     <p class="note code-link">Code and data pipeline: <a href="https://github.com/hughsheehy/regimes-and-growth">github.com/hughsheehy/regimes-and-growth</a>.</p>
-    <div class="lede" id="lede">Loading…</div>
+    <div class="lede" id="lede">
+      <p>Across 146 countries from 1900 to 2025:</p>
+      <ol class="findings">
+        <li><strong>Democracies grew a little faster.</strong> Taken together, democracies grew about 0.2 points a year faster than the average of all countries in the same year (likely between +0.03 and +0.44), and autocracies about 0.1 points a year slower (likely between −0.19 and +0.06). Of the separate models, democracies with mixed economies (+0.4) and market democracies (+0.2) came out ahead, though none is clear of chance on its own. The gap is small but adds up: 0.2 points a year over 50 years is about 12% more income. <a href="#growth-card">Details</a></li>
+        <li><strong>Switching model shows only weak signs.</strong> Countries that became democracies were about 15% richer 25 years later than similar countries in the same region that did not switch (likely between −3% and +31%), and those that moved from a market economy to a mixed one (49 of the 54 moves away from a market economy; only 5 went to a state-run economy, too few to measure) were about 6% poorer ten years later (likely between −13% and +1%). Neither is clear of chance. <a href="#switch-card">Details</a></li>
+        <li><strong>Oil can make a country very rich, or not.</strong> Half of the ten richest countries in 2022 were big oil producers (Qatar, Norway, United Arab Emirates, Kuwait and Saudi Arabia). Yet 6 of the 19 major oil exporters were poorer than the typical country ($12,800 a person), namely Angola, Venezuela, Nigeria, Republic of the Congo, Sudan and Yemen. The six major oil exporters among the 30 richest countries (Qatar, United Arab Emirates, Kuwait, Saudi Arabia, Oman and Bahrain) were all autocracies; Norway, a democracy, is the exception among rich oil producers. So oil raises autocracies' average income without saying much about the model, which is why the <a href="#method">checks</a> are also run with oil exporters left out.</li>
+      </ol>
+    </div>
     <div class="lede predictor-tables">
       <h3>Top 5 predictors of faster growth 25 years later</h3>
       <div class="table-wrap"><table class="predictors">

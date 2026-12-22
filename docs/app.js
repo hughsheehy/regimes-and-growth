@@ -232,7 +232,10 @@
   }
 
   // The three points at the top: income for 1 and 2, oil for 3.
+  let ledePrerendered = true;
   function renderLede() {
+    if (ledePrerendered && isDefaultWindow()) { ledePrerendered = false; return; }
+    ledePrerendered = false;
     const inc = incomeResult.rows.filter((r) => r.n > 0);
     const incClear = inc.filter((r) => clearCI(r.adjCI));
     const s2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
