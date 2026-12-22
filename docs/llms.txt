@@ -1,0 +1,110 @@
+# Who wasted the last 122 years (regimes-and-growth)
+
+> Interactive data essay analysing how income per person, health, and education developed across 146 countries from 1900 to 2025 under different political regimes and economic models, with country-clustered bootstrap uncertainty intervals.
+
+All data and statistical code are public, self-contained, and run in Node.js with zero external dependencies.
+
+## Key files
+
+- Live page: https://hughsheehy.github.io/regimes-and-growth/
+- Dataset (JSON, ~1.2 MB): https://hughsheehy.github.io/regimes-and-growth/data.json (`docs/data.json`)
+- Precomputed page defaults (JSON, ~33 KB): https://hughsheehy.github.io/regimes-and-growth/defaults.json (`docs/defaults.json`)
+- Analysis library (Node + browser, no DOM): https://hughsheehy.github.io/regimes-and-growth/analysis.js (`docs/analysis.js`)
+- Robustness check script: https://github.com/hughsheehy/regimes-and-growth/blob/main/scripts/robustness.js
+- Data preparation pipeline: https://github.com/hughsheehy/regimes-and-growth/blob/main/scripts/prepare.py
+- Source repository: https://github.com/hughsheehy/regimes-and-growth
+
+## Dataset schema (`docs/data.json`)
+
+Top-level object:
+
+- `meta`: `{ first, last, lastIncome, maddisonLast, irlFilled, irlUk, sources }`
+  - `irlUk`: array of `[year, ireland_gdppc, uk_gdppc]` for 1842–1913 (2011 international dollars)
+  - `sources`: citations for all upstream datasets
+- `years`: integer array `[1900, 1901, ..., 2025]` (length 126). Every country series array below is aligned by index to `years` (`null` means missing; nothing is interpolated).
+- `countries`: array of 146 objects (every country with Maddison GDP per person for ≥70 of the years 1950–2022 and a V-Dem record):
+  - `iso`: 3-letter ISO code
+  - `name`: display name
+  - `region`: `"Europe"`, `"Americas"`, `"Middle East and North Africa"`, `"Sub-Saharan Africa"`, or `"Asia and Oceania"`
+  - `gdppc`: GDP per person in 2011 international dollars (Maddison 2023 through 2022; chained with World Bank `NY.GDP.PCAP.PP.KD` growth for 2023–2025; Ireland 1900–1912 chained from Andersson & Lennard 2019)
+  - `libdem`: V-Dem liberal democracy index (`v2x_libdem`), 0–1
+  - `regime`: V-Dem Regimes of the World (`v2x_regime`): `0` closed autocracy, `1` electoral autocracy, `2` electoral democracy, `3` liberal democracy
+  - `stown`: V-Dem state ownership of the economy (`v2clstown_osp`), 0–4 (`0` = state owns almost everything, `4` = very little)
+  - `corr`: V-Dem political corruption index (`v2x_corr`), 0–1 (`0` = clean, `1` = corrupt)
+  - `indep`: V-Dem independence (`v2svindep`): `1` independent, `0` colony or dependent territory
+  - `efw`: Fraser Economic Freedom of the World panel (1970–2024; shown for comparison only, not used for model classification)
+  - `efw_hist`: Fraser's separate 1950–1965 estimates
+  - `life`: life expectancy at birth (years, OWID)
+  - `top1`: top 1% pre-tax income share (%, WID via OWID)
+  - `school`: mean years of schooling, ages 15–64 (every 5 years, Barro–Lee / Lee–Lee via OWID)
+  - `hdi`: historical HDI (0–1, every 5 years): geometric mean of health, education, and income (Prados de la Escosura formula without the democracy component)
+  - `hedu`: health-and-education index (0–1, every 5 years): HDI without its income component
+
+## Classification rules (`docs/analysis.js`)
+
+- `indep === 0` → `"dep"` (colony or dependent territory)
+- `regime >= 2` → democracy (`dem_`); `regime < 2` → autocracy (`aut_`)
+- `stown < 1.0` (`STATE_RUN_BELOW`) → `"state"`; `1.0 <= stown < 2.5` → `"mixed"`; `stown >= 2.5` (`MARKET_FROM`) → `"market"`
+- Resulting 7 keys: `dem_market`, `dem_mixed`, `dem_state`, `aut_market`, `aut_mixed`, `aut_state`, `dep`.
+- `OIL` (19 major oil/gas exporters): `SAU, KWT, QAT, ARE, BHR, OMN, IRQ, IRN, LBY, DZA, NGA, AGO, GNQ, GAB, COG, VEN, TTO, YEM, SDN`.
+
+## Querying the data with Node.js
+
+`docs/analysis.js` exports pure functions that run directly in Node:
+
+```js
+const fs = require("fs");
+const Analysis = require("./docs/analysis.js");
+const data = JSON.parse(fs.readFileSync("./docs/data.json", "utf8"));
+
+// 1. Growth by political/economic model (with 95% country-clustered bootstrap CIs)
+const models = Analysis.analyse(data, {
+  from: 1900, to: 2025, lag: 1,
+  dropOil: false, adjustIncome: false, byRegion: false, reps: 400,
+});
+console.log(models.groups); // { dem: { v, ci }, aut: { v, ci }, gap: { v, ci } }
+console.log(models.rows);   // per-model { key, label, n, countries, raw, rawCI, adj, adjCI }
+
+// 2. Factor associations (+1 SD of factor -> growth points/yr above expected)
+const factors = Analysis.factorEffects(data, {
+  from: 1950, to: 2025, lag: 1, within: false, horizon: "year", reps: 300,
+});
+// factor keys: "libdem", "stown", "corr", "efw", "life", "top1"
+
+// 3. Health and education compared at the same income band
+const health = Analysis.givenIncome(data, {
+  from: 1900, to: 2025, measure: "life", // "hedu" | "life" | "school" | "hdi"
+  dropOil: false, byRegion: false, reps: 400,
+});
+
+// 4. Before/after income paths around a switch of model
+const switches = Analysis.switchEvents(data, {
+  kind: "to_dem", // "to_dem" | "to_aut" | "to_market" | "from_market"
+  from: 1900, to: 2025, pre: 10, post: 25, settled: 5,
+  sameRegion: true, dropOil: true, agg: "mean", reps: 300,
+});
+console.log(switches.series); // [{ h, v, n, noMatch, censored, lo, hi }, ...]
+```
+
+For quick per-country lookups, filter `data.countries` and use `Analysis.classify(country, yearIndex)` (where `yearIndex = year - 1900`).
+
+To reproduce the robustness table published on the page:
+
+```bash
+node scripts/robustness.js
+```
+
+## Important methodological caveats
+
+- V-Dem classifies the United States and United Kingdom as electoral autocracies before universal suffrage.
+- No interpolation is performed; growth is only calculated between consecutive published income years (`maxGap: 1`).
+- Default growth attribution uses `lag: 1` (the model at the start of each year) so crises that topple a government are not blamed on its successor.
+- Comparing within year × region (`byRegion: true`) or excluding oil exporters (`dropOil: true`) substantially changes several point estimates — report sensitivity checks alongside main estimates.
+- Ireland's GDP per person since ~2000 is inflated by multinational profits; published figures are used as-is.
+- Cuba, Syria, Taiwan, Venezuela, and Yemen stop in 2022; Afghanistan stops in 2024 (no World Bank PPP extension).
+- `analyse()`, `givenIncome()`, and `switchEvents()` return large `obs`, `residual`, and `events` arrays; summarize or omit those when presenting results.
+
+## Licence and attribution
+
+- Code: MIT.
+- Derived data (`docs/data.json`): CC BY-SA 4.0 (includes V-Dem v16 data). Please cite the original sources listed in `meta.sources` and `README.md`.
