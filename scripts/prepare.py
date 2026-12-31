@@ -167,6 +167,10 @@ def main():
 
     life = pd.read_csv(RAW / "life-expectancy.csv")
     life = life[life.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
+    fert = pd.read_csv(RAW / "children-born-per-woman.csv")
+    fert = fert[fert.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
+    flfp = pd.read_csv(RAW / "female-labor-force-participation-rates.csv")
+    flfp = flfp[flfp.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
     top1 = pd.read_csv(RAW / "income-share-top-1-before-tax-wid.csv")
     top1 = top1[top1.code.isin(COUNTRIES)].set_index(["code", "year"]).iloc[:, -1]
 
@@ -237,6 +241,8 @@ def main():
             "efw": col(efw, iso, 2),              # Fraser panel 1970-2024
             "efw_hist": fh,                       # Fraser's separate 1950-65 estimates
             "life": col(life, iso, 1),            # life expectancy at birth, years
+            "fertility": col(fert, iso, 2),       # total fertility rate, live births per woman
+            "flfp": col(flfp, iso, 1),            # female labour-force participation rate, ages 15+, %
             "top1": col(top1, iso, 1),            # top 1% share of pre-tax income, %
             "school": col(mys, iso, 1),           # mean years of schooling, ages 15-64 (every 5 years)
             "hdi": [r(hdi(iso, y), 3) if y % 5 == 0 else None for y in years],  # 0-1, every 5 years
@@ -254,6 +260,8 @@ def main():
             "maddison": "Maddison Project Database 2023 (Bolt & van Zanden 2024), doi:10.34894/INZBF2",
             "vdem": "V-Dem Country-Year Full+Others v16 (Coppedge et al. 2026)",
             "life": "Life expectancy: Riley (2005), Zijdeman et al. (2015), HMD, UN WPP (2024), via Our World in Data",
+            "fertility": "Total fertility rate (births per woman): Human Fertility Database (2026) and UN WPP (2024), via Our World in Data",
+            "flfp": "Female labour-force participation rate (ages 15+, %): ILO Modelled Estimates via World Bank (2026) and Our World in Data",
             "wb": "From 2023: Maddison 2022 carried forward with World Bank growth in GDP per person, PPP constant prices (NY.GDP.PCAP.PP.KD); Cuba, Syria, Taiwan, Venezuela and Yemen stop in 2022, Afghanistan in 2024",
             "school": "Mean years of schooling: Barro and Lee (2015), Lee and Lee (2016), via Our World in Data",
             "hdi": "Historical HDI built from life expectancy, schooling and Maddison income with Prados de la Escosura's formula, without his freedom index",

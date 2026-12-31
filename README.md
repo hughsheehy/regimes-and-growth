@@ -96,6 +96,8 @@ but uses the published figures.
 | Regime, liberal democracy, state ownership, corruption, independence | [V-Dem v16](https://v-dem.net/data/the-v-dem-dataset/), Coppedge et al. (2026) | CC BY-SA 4.0 |
 | Economic freedom | [Economic Freedom of the World 2026](https://efotw.org/dataset/), Gwartney, Lawson, Murphy and Mitchell, Fraser Institute | free, with citation |
 | Life expectancy | Riley (2005), Zijdeman et al. (2015), HMD, UN WPP 2024, via [Our World in Data](https://ourworldindata.org/grapher/life-expectancy) | CC BY 4.0 |
+| Total fertility rate | Human Fertility Database (2026) and UN WPP 2024, via [Our World in Data](https://ourworldindata.org/grapher/children-born-per-woman) | CC BY 4.0 |
+| Female labour-force participation | ILO Modelled Estimates, via World Bank (2026) and [Our World in Data](https://ourworldindata.org/grapher/female-labor-force-participation-rates) | CC BY 4.0 |
 | Years of schooling (for the HDI) | Barro and Lee (2015), Lee and Lee (2016), via [Our World in Data](https://ourworldindata.org/grapher/mean-years-of-schooling-long-run) | CC BY 4.0 |
 | Top 1% pre-tax income share | [World Inequality Database](https://wid.world/), via [Our World in Data](https://ourworldindata.org/grapher/income-share-top-1-before-tax-wid) | CC BY 4.0 |
 
